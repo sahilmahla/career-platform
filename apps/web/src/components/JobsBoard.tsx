@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 interface JobItem {
   id: string;
+  applyMode?: "direct" | "external";
   source: string;
   sourceUrl: string;
   sourceAttribution: string | null;
@@ -249,6 +250,26 @@ export function JobsBoard() {
       )}
 
       <div className="grid gap-4">
+        {loading &&
+          Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="card-elevated animate-pulse rounded-3xl p-6">
+              <div className="flex justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="h-5 w-64 rounded bg-slate-200" />
+                  <div className="h-3.5 w-44 rounded bg-slate-100" />
+                </div>
+                <div className="h-6 w-24 rounded-full bg-slate-100" />
+              </div>
+              <div className="mt-4 h-3.5 w-full rounded bg-slate-100" />
+              <div className="mt-2 h-3.5 w-3/4 rounded bg-slate-100" />
+              <div className="mt-4 flex gap-2">
+                <div className="h-6 w-16 rounded-md bg-slate-100" />
+                <div className="h-6 w-20 rounded-md bg-slate-100" />
+                <div className="h-6 w-16 rounded-md bg-slate-100" />
+              </div>
+            </div>
+          ))}
+
         {!loading && enriched.length === 0 && !error && (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
             No matching listings found. Try broader keywords or paste a job description directly in{" "}
@@ -328,15 +349,14 @@ export function JobsBoard() {
               )}
 
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                <a
-                  href={job.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                <Link
+                  href={`/jobs/${job.id}`}
+                  onClick={() => sendToTailor(job)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                 >
-                  Apply at source
+                  {job.applyMode === "direct" ? "View & Apply Directly" : "View Full Details"}
                   <ArrowUpRight className="h-3.5 w-3.5" />
-                </a>
+                </Link>
                 <Link
                   href="/tailor"
                   onClick={() => sendToTailor(job)}

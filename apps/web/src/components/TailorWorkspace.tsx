@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FileText, UploadCloud } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { TailorResult } from "@/modules/resumes/diff";
 
 export function TailorWorkspace() {
   const [resumeText, setResumeText] = useState("");
+  const [resumeFilename, setResumeFilename] = useState<string | null>(null);
   const [jobTitle, setJobTitle] = useState("");
   const [jobDescription, setJobDescription] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TailorResult | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -32,6 +36,34 @@ export function TailorWorkspace() {
       // ignore storage errors
     }
   }, []);
+
+  async function handleFileUpload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/resumes/parse", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message ?? "Could not parse uploaded resume.");
+        return;
+      }
+      const raw = data?.structured?.rawText ?? "";
+      setResumeText(raw);
+      setResumeFilename(file.name);
+      try {
+        localStorage.setItem("cp_resume_draft", raw);
+      } catch {
+        // ignore
+      }
+    } catch {
+      setError("Network error while parsing resume.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function handleTailor(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,10 +91,36 @@ export function TailorWorkspace() {
 
   return (
     <div className="space-y-6">
-      <form
-        onSubmit={handleTailor}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-      >
+      <form onSubmit={handleTailor} className="card-elevated space-y-4 rounded-3xl p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            {resumeFilename ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 px-2.5 py-1 text-teal-800">
+                <FileText className="h-3.5 w-3.5" />
+                Loaded: {resumeFilename}
+              </span>
+            ) : (
+              <span>Upload your PDF/DOCX resume directly or paste text below.</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.docx,.txt,.md"
+              onChange={(e) => void handleFileUpload(e.target.files?.[0])}
+              className="sr-only"
+            />
+            <UploadCloud className="h-3.5 w-3.5" />
+            {uploading ? "Parsing..." : "Upload PDF / DOCX"}
+          </button>
+        </div>
+
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-slate-700">
             Target role (optional label)
@@ -71,14 +129,14 @@ export function TailorWorkspace() {
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
             placeholder="e.g. Senior Backend Engineer @ Acme"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-teal-600"
           />
         </label>
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-800">
-              Your resume (with bullets starting with -)
+            <span className="mb-1 block text-sm font-semibold text-slate-800">
+              Your resume text
             </span>
             <textarea
               required
@@ -86,12 +144,12 @@ export function TailorWorkspace() {
               rows={10}
               value={resumeText}
               onChange={(e) => setResumeText(e.target.value)}
-              placeholder={"Experience\n- Worked on Go REST APIs with PostgreSQL..."}
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+              placeholder={"Upload PDF/DOCX above, or paste:\nExperience\n- Worked on Go REST APIs with PostgreSQL..."}
+              className="w-full rounded-2xl border border-slate-300 p-3 text-sm outline-none focus:border-teal-600"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-800">Job description</span>
+            <span className="mb-1 block text-sm font-semibold text-slate-800">Job description</span>
             <textarea
               required
               minLength={30}
@@ -99,7 +157,7 @@ export function TailorWorkspace() {
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
               placeholder="Paste the target job description..."
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+              className="w-full rounded-2xl border border-slate-300 p-3 text-sm outline-none focus:border-teal-600"
             />
           </label>
         </div>
@@ -114,7 +172,7 @@ export function TailorWorkspace() {
       </form>
 
       {error && (
-        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
         </p>
       )}
@@ -158,10 +216,7 @@ export function TailorWorkspace() {
           <div className="space-y-3">
             <h2 className="text-lg font-semibold text-slate-900">Bullet-by-bullet diff</h2>
             {result.diffs.map((item) => (
-              <div
-                key={item.sourceFactId}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-              >
+              <div key={item.sourceFactId} className="card-elevated rounded-2xl p-5">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-slate-700">
                     {item.sourceFactId} · {item.section}
