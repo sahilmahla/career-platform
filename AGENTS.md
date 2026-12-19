@@ -37,9 +37,12 @@ Inspect `git status`, current branch, existing tests, and relevant code first.
 - Do not change public API contracts without updating `docs/API.md` and getting approval.
 
 ## Non-negotiable rules
-- Zero paid AI spend: no paid API keys, no paid fallback, no local LLMs.
+- Zero paid AI spend during **development/coding**; synthetic data only with free LLMs. For **production customer resumes (PII)**, use PII redaction + a commercial no-training API with a hard spend cap (see `docs/BUSINESS-ANALYSIS.md`).
+- Keep ALL user-facing brand strings (name, domain, email, tagline) in `src/config/brand.ts` so renaming is trivial.
+- Zero unauthorized job scraping — only legally permitted sources behind the `JobSource` adapter (`docs/DECISIONS.md` ADR-0003).
+- Evidence-locked AI only: never invent resume achievements or metrics; emit `[ADD METRIC]`.
 - Zero secrets in Git: keep `.env` ignored; update `.env.example` with placeholder names only.
-- Never commit directly to `main`; use a feature branch or isolated Git worktree.
+- Never commit directly to `main` once application development begins; use a feature branch or isolated Git worktree.
 - Never run destructive database migrations, `tofu apply`, `tofu destroy`, or production deployments without explicit human approval.
 - Never claim a test passed unless you actually ran it.
 

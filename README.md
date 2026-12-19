@@ -1,31 +1,25 @@
-# career-platform
+# career-platform (Working Name)
 
-<!-- Brief description of the problem this project solves, target users, and current stage. -->
+Evidence-first AI job search, explainable ATS analyzer, and honest resume-tailoring platform.
+*(Working name kept in a single brand config module so renaming once a domain is picked takes minutes.)*
 
-## Quick start
+## Stage
 
-```bash
-cp .env.example .env
-# Fill in local development values in .env (never commit it)
-```
-
-Document verified install, run, test, and build commands here once the stack is chosen.
+**Phase 0 complete (no application code yet).** Read the analysis & decisions below before starting Day 1 implementation.
 
 ## Documentation
 
-- [Current Status](docs/CURRENT-STATUS.md) — snapshot for resuming work
-- [Architecture](docs/ARCHITECTURE.md) — components and data flow
-- [Roadmap](docs/ROADMAP.md) — milestones and scope
-- [Decisions](docs/DECISIONS.md) — architecture decision records (ADRs)
-- [API](docs/API.md) — API endpoints and contracts
-- [Security](docs/SECURITY.md) — auth, data, and secrets notes
-- [Runbook](docs/RUNBOOK.md) — operations, rollback, and recovery
-- [Incidents](docs/INCIDENTS.md) — post-mortems and fixes
-- [Resource Register](docs/RESOURCE-REGISTER.md) — free-tier services and limits
+- [Business & Product Analysis](docs/BUSINESS-ANALYSIS.md) — brutally honest market, competitor, legal API, cost, and revenue analysis
+- [Current Status](docs/CURRENT-STATUS.md) — snapshot & decisions waiting on founder
+- [Architecture](docs/ARCHITECTURE.md) — modular monolith, AI safety pipeline, and brand-rename checklist
+- [Database Schema](docs/DATABASE-SCHEMA.md) — PostgreSQL / Supabase schema & RLS checklist
+- [Roadmap](docs/ROADMAP.md) — sharp 7-day MVP scope vs deferred features
+- [Decisions](docs/DECISIONS.md) — ADRs (working name, modular monolith, legal APIs, deterministic-first AI)
+- [Resource Register](docs/RESOURCE-REGISTER.md) — live-verified free-tier limits (`2026-12-19`)
+- [Security](docs/SECURITY.md) · [Runbook](docs/RUNBOOK.md) · [Incidents](docs/INCIDENTS.md)
 
 ## Workflow
 
-- **Tasks & issues:** GitHub Issues and Milestones are the source of truth.
+- **Tasks & issues:** GitHub Issues and Milestones once the repo is pushed.
 - **Branches:** One branch or Git worktree per independent task.
-- **Reviews:** Pull requests require tests, secret scanning, and human approval.
 - **Operating rules:** See `AGENTS.md` and `~/Developer/engineering-playbook/`.
