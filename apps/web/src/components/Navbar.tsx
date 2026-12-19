@@ -12,7 +12,7 @@ const LINKS = [
   { href: "/tailor", label: "Tailor" },
   { href: "/interview", label: "Interview" },
   { href: "/roadmap", label: "Roadmap" },
-  { href: "/tracker", label: "Tracker" },
+  { href: "/for-employers", label: "For Employers" },
 ];
 
 export function Navbar() {

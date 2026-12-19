@@ -347,6 +347,42 @@ export default function HomePage() {
       {/* Pricing */}
       <PricingSection />
 
+      {/* B2B Employer / HR Banner */}
+      <section className="mx-auto max-w-7xl px-5 py-6">
+        <div className="overflow-hidden rounded-3xl bg-slate-950 p-8 text-white shadow-xl sm:p-12">
+          <div className="grid items-center gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-8">
+              <span className="inline-block rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-300">
+                For Companies &amp; HR Departments
+              </span>
+              <h2 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Hiring? Shortlist 30+ resumes in seconds &amp; accept direct applications.
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
+                Stop redirecting candidates away to competing boards and stop triaging hundreds of
+                PDFs manually. Publish direct-apply roles and screen applicant batches with
+                transparent must-have gates, verified resume quotes, and CSV exports.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row lg:col-span-4 lg:flex-col">
+              <Link
+                href="/employer/shortlist"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-teal-400"
+              >
+                Try Bulk Resume Shortlister
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/for-employers"
+                className="inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                View HR plans ($99 / $249)
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Role-specific SEO directory */}
       <section className="mx-auto max-w-7xl px-5 py-12">
         <div className="card-elevated rounded-3xl p-8">

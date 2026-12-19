@@ -34,6 +34,9 @@ export function Footer() {
               <li><Link href="/interview" className="hover:text-teal-700">Interview Prep</Link></li>
               <li><Link href="/roadmap" className="hover:text-teal-700">Learning Paths</Link></li>
               <li><Link href="/tracker" className="hover:text-teal-700">App Tracker</Link></li>
+              <li><Link href="/for-employers" className="font-semibold text-teal-700 hover:underline">For Employers (HR)</Link></li>
+              <li><Link href="/employer/shortlist" className="hover:text-teal-700">Bulk Shortlister</Link></li>
+              <li><Link href="/employer/post-job" className="hover:text-teal-700">Post a Job</Link></li>
             </ul>
           </div>
 

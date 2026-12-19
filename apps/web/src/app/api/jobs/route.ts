@@ -39,6 +39,8 @@ export async function GET(request: Request) {
       params.push(limit);
       const result = await query<{
         id: string;
+        slug: string | null;
+        apply_mode: string;
         source: string;
         source_url: string;
         source_attribution: string | null;
@@ -53,12 +55,12 @@ export async function GET(request: Request) {
         description_text: string;
         posted_at: Date | null;
       }>(
-        `select id, source, source_url, source_attribution, company_name, title,
+        `select id, slug, apply_mode, source, source_url, source_attribution, company_name, title,
                 location, work_mode, salary_min, salary_max, salary_currency,
                 extracted_skills, description_text, posted_at
          from jobs
          where ${conditions.join(" and ")}
-         order by posted_at desc nulls last, created_at desc
+         order by (case when apply_mode = 'direct' then 0 else 1 end), posted_at desc nulls last, created_at desc
          limit $${params.length}`,
         params,
       );
@@ -66,7 +68,8 @@ export async function GET(request: Request) {
       return NextResponse.json({
         mode: "postgres",
         jobs: result.rows.map((r) => ({
-          id: r.id,
+          id: r.slug || r.id,
+          applyMode: r.apply_mode,
           source: r.source,
           sourceUrl: r.source_url,
           sourceAttribution: r.source_attribution,
