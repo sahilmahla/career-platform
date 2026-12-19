@@ -40,8 +40,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      <footer className="mt-14 border-t border-slate-200 pt-6 text-xs text-slate-500">
-        {brand.name} v{brand.version} · Portable architecture · Contact: {brand.supportEmail}
+      <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500">
+        <span>
+          {brand.name} v{brand.version} · Portable architecture · {brand.supportEmail}
+        </span>
+        <div className="flex gap-4">
+          <a href="/privacy" className="hover:text-slate-800 hover:underline">
+            Privacy
+          </a>
+          <a href="/terms" className="hover:text-slate-800 hover:underline">
+            Terms
+          </a>
+        </div>
       </footer>
     </main>
   );

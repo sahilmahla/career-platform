@@ -1,24 +1,22 @@
 # Current Status — `career-platform`
 
 - **Last updated:** 2026-12-19
-- **Stage:** Day 1 complete (plus Day 4's deterministic ATS analyzer & live checker UI shipped early!)
-- **Current branch / worktree:** `feature/day1-foundation` (local only; no GitHub remote yet)
+- **Stage:** Core MVP implemented end-to-end on `feature/day1-foundation` (ready for PR review & DB connection)
+- **Repository:** `https://github.com/sahilmahla/career-platform` (private)
 - **Production status:** Not deployed
 
 ## Completed
-- Phase 0 docs (`BUSINESS-ANALYSIS.md`, `ARCHITECTURE.md`, `DATABASE-SCHEMA.md`, `ROADMAP.md`, `DECISIONS.md` ADR-0001..0005, `RESOURCE-REGISTER.md`).
-- **Zero lock-in portability locked in (ADR-0005):**
-  - Pure standard PostgreSQL migration (`database/migrations/0001_init.sql`) — self-owned `users`, `oauth_accounts`, `sessions` (no `auth.users` lock-in).
-  - Portable boundaries: `src/config/brand.ts`, `src/lib/db.ts`, `src/lib/auth.ts`, `src/lib/storage.ts` (`local` disk working + S3 slot), `src/lib/pii.ts`, `src/modules/jobs/sources/types.ts`.
-  - Next.js `output: "standalone"` build ready for Cloudflare, Oracle VM, Coolify, or any Linux host.
-- Working vertical slice:
-  - `GET /api/health`
-  - `POST /api/ats/analyze` (deterministic `det-v1` scorer, Zod-validated)
-  - Interactive no-signup ATS checker on `/` (`AtsChecker.tsx`)
-  - Unit tests for `pii.ts` and `ats/analyzer.ts`
-- `.github/workflows/ci.yml` configured (Gitleaks + `pull-requests: read` + `web` typecheck/test/build).
+- **Foundation & Portability:** Pure PostgreSQL migration (`database/migrations/0001_init.sql`), `scripts/migrate.mjs`, lazy `pg` pool, single-file brand config (`src/config/brand.ts`), local + S3 storage boundary, `Dockerfile`, and `compose.yml`.
+- **Auth:** Self-owned session auth (`scrypt` password hashing, SHA-256 hashed DB session tokens, HTTP-only `SameSite=Lax` cookies), register/login/logout/me, and one-click account + file deletion.
+- **Jobs (`/jobs`):** Legal-first adapters (`Remotive`, `Arbeitnow`, optional `USAJOBS`), deduplication, stale-job expiry, `scripts/sync-jobs.ts`, Postgres FTS + cached live fallback.
+- **ATS & Tailoring (`/` + `/tailor`):** Deterministic `det-v1` ATS match scorer, evidence-locked bullet diff engine (`sourceFactId`, `[ADD METRIC]`, zero invented numbers), provider-agnostic completion gateway with PII redaction (`src/modules/ai-gateway/`).
+- **Resume Studio (`/resume`):** PDF/DOCX/TXT upload with magic-byte checks (`<= 5 MB`), live editor, 2 ATS-safe single-column templates, selectable-text print-to-PDF export.
+- **Application Tracker (`/tracker`):** Full CRUD against PostgreSQL when signed in, browser-local fallback when offline/signed out, CSV export.
+- **Pages & hygiene:** `/settings`, `/privacy` (draft), `/terms` (draft), `.github/workflows/ci.yml`, `.github/workflows/sync-jobs.yml.example`, `npm audit --omit=dev` clean (`0 vulnerabilities`).
 
-## Next 3 useful tasks (Day 2 & Day 3)
-1. Wire PostgreSQL driver (`pg`) + migration runner script + Better Auth / Google OAuth against `public.users` / `public.sessions`.
-2. Build Day 2 Resume upload (PDF/DOCX validation, `LocalDiskStorage` + S3 adapter, text extraction, editable JSON resume with stable fact IDs).
-3. Build Day 3 legal job adapters (`Remotive`, `Arbeitnow`, `USAJOBS`) with dedup hash, expiry, attribution links, and Postgres FTS search.
+## Needs founder input before public launch
+1. Final product name + domain (`src/config/brand.ts` + `NEXT_PUBLIC_BRAND_NAME`).
+2. Target Postgres host (`DATABASE_URL` — Neon free, Supabase free, or existing Oracle VM) + run `npm run db:migrate`.
+3. Optional keys: `USAJOBS_API_KEY` + `USAJOBS_USER_AGENT`, S3/R2 storage keys, commercial no-training model API key (with hard monthly cap), Paddle/Lemon Squeezy checkout keys.
+4. Legal review of `/privacy` and `/terms` before accepting paying users.
+5. Approval to merge PR and deploy staging/production.

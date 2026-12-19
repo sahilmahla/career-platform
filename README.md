@@ -5,7 +5,37 @@ Evidence-first AI job search, explainable ATS analyzer, and honest resume-tailor
 
 ## Stage
 
-**Phase 0 complete (no application code yet).** Read the analysis & decisions below before starting Day 1 implementation.
+**Core MVP built and tested** (portable modular monolith — runs locally with zero external keys, connects cleanly to any PostgreSQL host via `DATABASE_URL`).
+
+## Quick start (local)
+
+```bash
+cd apps/web
+npm install
+npm run dev
+# Open http://127.0.0.1:3000
+```
+
+Routes:
+- `/` — Free ATS match checker (no signup)
+- `/jobs` — Compliant remote & public job board (Remotive, Arbeitnow, optional USAJOBS)
+- `/resume` — Upload PDF/DOCX/TXT, edit, switch templates, export ATS-safe PDF
+- `/tailor` — Evidence-locked side-by-side bullet diff & honest gap checklist
+- `/tracker` — Application tracker with CSV export (local or PostgreSQL-synced)
+- `/settings` — Portable accounts & one-click account/data deletion
+
+Optional PostgreSQL setup:
+
+```bash
+sudo docker compose up -d
+DATABASE_URL=postgres://app:changeme-local-only@127.0.0.1:5432/career_platform npm --prefix apps/web run db:migrate
+```
+
+Verification:
+
+```bash
+cd apps/web && npm run check
+```
 
 ## Documentation
 
