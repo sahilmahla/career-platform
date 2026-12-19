@@ -11,16 +11,6 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 sm:py-14">
-      <header className="mb-10 flex items-center justify-between gap-4">
-        <div className="font-semibold tracking-tight text-slate-900">{brand.name}</div>
-        <a
-          href="#checker"
-          className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800"
-        >
-          Try ATS checker
-        </a>
-      </header>
-
       <section className="mb-10 max-w-2xl">
         <p className="mb-3 inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
           Evidence-first · No invented metrics
