@@ -3,7 +3,7 @@
  * Renaming the product later = edit this file (+ optional logo/domain env vars).
  */
 export const brand = {
-  name: process.env.NEXT_PUBLIC_BRAND_NAME || "CareerPlatform",
+  name: process.env.NEXT_PUBLIC_BRAND_NAME || "ProofFit",
   tagline: "Evidence-first job fit & honest ATS resume tailoring.",
   description:
     "Check how well your resume matches any job description with transparent, rule-based scoring and zero invented achievements.",

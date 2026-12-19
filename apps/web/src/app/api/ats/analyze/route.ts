@@ -1,17 +1,102 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { analyzeResumeAgainstJob } from "@/modules/ats/analyzer";
+import {
+  detectResumeFileKind,
+  extractTextFromResumeBuffer,
+  MAX_RESUME_BYTES,
+} from "@/modules/resumes/parser";
 
-const analyzeRequestSchema = z.object({
-  resumeText: z.string().trim().min(30, "Paste at least 30 characters of your resume.").max(40_000),
+const analyzeJsonSchema = z.object({
+  resumeText: z.string().trim().min(30, "Paste at least 30 characters of your resume.").max(50_000),
   jobDescription: z
     .string()
     .trim()
     .min(30, "Paste at least 30 characters of the job description.")
-    .max(40_000),
+    .max(50_000),
 });
 
 export async function POST(request: Request) {
+  const contentType = request.headers.get("content-type") ?? "";
+
+  if (contentType.includes("multipart/form-data")) {
+    try {
+      const formData = await request.formData();
+      const file = formData.get("file");
+      const rawResumeText = formData.get("resumeText");
+      const jobDescription = formData.get("jobDescription");
+
+      if (typeof jobDescription !== "string" || jobDescription.trim().length < 30) {
+        return NextResponse.json(
+          { error: { code: "validation_error", message: "Paste at least 30 characters of the job description." } },
+          { status: 400 },
+        );
+      }
+
+      let extractedText = "";
+      let sourceFilename: string | null = null;
+      let sourceKind: "pdf" | "docx" | "txt" = "txt";
+
+      if (file instanceof File && file.size > 0) {
+        if (file.size > MAX_RESUME_BYTES) {
+          return NextResponse.json(
+            { error: { code: "file_too_large", message: "Resume file must be 5 MB or smaller." } },
+            { status: 413 },
+          );
+        }
+        const buffer = Buffer.from(await file.arrayBuffer());
+        const kind = detectResumeFileKind(file.name, buffer);
+        if (!kind) {
+          return NextResponse.json(
+            {
+              error: {
+                code: "unsupported_file",
+                message: "Unsupported or invalid file. Upload a valid .pdf, .docx, or .txt resume.",
+              },
+            },
+            { status: 400 },
+          );
+        }
+        extractedText = await extractTextFromResumeBuffer(buffer, kind);
+        if (extractedText.length < 30) {
+          return NextResponse.json(
+            {
+              error: {
+                code: "empty_extraction",
+                message: "Could not read text from this file. Scanned image PDFs need OCR — switch to Paste text.",
+              },
+            },
+            { status: 422 },
+          );
+        }
+        sourceFilename = file.name;
+        sourceKind = kind;
+      } else if (typeof rawResumeText === "string" && rawResumeText.trim().length >= 30) {
+        extractedText = rawResumeText.trim();
+      } else {
+        return NextResponse.json(
+          { error: { code: "validation_error", message: "Upload a PDF/DOCX/TXT resume or paste resume text." } },
+          { status: 400 },
+        );
+      }
+
+      const result = analyzeResumeAgainstJob(extractedText, jobDescription.trim());
+      return NextResponse.json({
+        ...result,
+        sourceFilename,
+        sourceKind,
+        extractedTextPreview: extractedText.slice(0, 600),
+        extractedText,
+      });
+    } catch (error) {
+      console.error("[ats_upload_error]", error instanceof Error ? error.message : "unknown");
+      return NextResponse.json(
+        { error: { code: "parse_failed", message: "Could not extract text from the uploaded file." } },
+        { status: 422 },
+      );
+    }
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -22,7 +107,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = analyzeRequestSchema.safeParse(body);
+  const parsed = analyzeJsonSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       {
@@ -36,5 +121,11 @@ export async function POST(request: Request) {
   }
 
   const result = analyzeResumeAgainstJob(parsed.data.resumeText, parsed.data.jobDescription);
-  return NextResponse.json(result);
+  return NextResponse.json({
+    ...result,
+    sourceFilename: null,
+    sourceKind: "txt",
+    extractedTextPreview: parsed.data.resumeText.slice(0, 600),
+    extractedText: parsed.data.resumeText,
+  });
 }

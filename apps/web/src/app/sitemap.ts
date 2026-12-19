@@ -1,0 +1,28 @@
+import type { MetadataRoute } from "next";
+import { brand } from "@/config/brand";
+import { ROLE_SEO_GUIDES } from "@/data/roles";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const base = brand.appUrl.replace(/\/+$/, "");
+  const now = new Date();
+
+  const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${base}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
+    { url: `${base}/jobs`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${base}/resume`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${base}/tailor`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${base}/interview`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${base}/roadmap`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${base}/privacy`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${base}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+  ];
+
+  const roleRoutes: MetadataRoute.Sitemap = ROLE_SEO_GUIDES.map((role) => ({
+    url: `${base}/ats-checker/${role.slug}`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.85,
+  }));
+
+  return [...staticRoutes, ...roleRoutes];
+}
