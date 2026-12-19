@@ -21,12 +21,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
   ];
 
-  const roleRoutes: MetadataRoute.Sitemap = ROLE_SEO_GUIDES.map((role) => ({
-    url: `${base}/ats-checker/${role.slug}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.85,
-  }));
+  const roleRoutes: MetadataRoute.Sitemap = ROLE_SEO_GUIDES.flatMap((role) => [
+    {
+      url: `${base}/ats-checker/${role.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${base}/resume-screening/${role.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+  ]);
 
   return [...staticRoutes, ...roleRoutes];
 }

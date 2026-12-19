@@ -78,7 +78,6 @@ async function findJob(idOrSlug: string): Promise<JobDetail | null> {
     }
   }
 
-  // Fallback to live cache when viewing an external feed listing without Postgres
   const cache = globalThis.__cpLiveJobsCache;
   let live = cache?.jobs;
   if (!live) {
@@ -119,49 +118,54 @@ export default async function JobDetailPage({
   const job = await findJob(id);
   if (!job) notFound();
 
+  const companySlug = job.companyName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
   return (
     <main className="mx-auto max-w-7xl px-5 py-10">
       <Link
         href="/jobs"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-teal-700"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5c5c57] hover:text-[#163a2e]"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to job board
       </Link>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-12">
-        {/* Full job detail column */}
-        <article className="card-elevated rounded-3xl p-7 sm:p-9 lg:col-span-8">
+      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+        <article className="panel p-7 sm:p-9 lg:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
             {job.applyMode === "direct" ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800 ring-1 ring-teal-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1 rounded border border-[#163a2e]/25 bg-[#eef3f0] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#163a2e]">
+                <CheckCircle2 className="h-3 w-3" />
                 Direct On-Platform Apply
               </span>
             ) : (
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                External Partner Listing · {job.sourceAttribution ?? job.source}
+              <span className="rounded border border-[#e2e1dc] bg-[#f2f2ee] px-2.5 py-0.5 font-mono text-[11px] text-[#5c5c57]">
+                External Partner · {job.sourceAttribution ?? job.source}
               </span>
             )}
           </div>
 
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950">
-            {job.title}
-          </h1>
+          <h1 className="mt-4 font-serif text-4xl leading-tight text-[#111110]">{job.title}</h1>
 
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-              <Building2 className="h-4 w-4 text-teal-700" />
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[#5c5c57]">
+            <Link
+              href={`/companies/${companySlug}`}
+              className="inline-flex items-center gap-1.5 font-medium text-[#111110] hover:text-[#163a2e]"
+            >
+              <Building2 className="h-4 w-4 text-[#163a2e]" />
               {job.companyName}
-            </span>
+            </Link>
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-4 w-4 text-slate-400" />
+              <MapPin className="h-4 w-4 text-[#8c8c85]" />
               {job.location || "Location unspecified"} · <span className="capitalize">{job.workMode}</span>
             </span>
           </div>
 
           {(job.salaryMin || job.salaryMax) && (
-            <p className="mt-4 inline-block rounded-xl bg-teal-50 px-3.5 py-2 font-mono text-sm font-bold text-teal-900">
+            <p className="mt-4 inline-block rounded border border-[#163a2e]/20 bg-[#eef3f0] px-3 py-1 font-mono text-xs font-semibold text-[#163a2e] tabular-nums">
               {job.salaryCurrency ?? "USD"} {job.salaryMin?.toLocaleString() ?? "?"} –{" "}
               {job.salaryMax?.toLocaleString() ?? "?"}
             </p>
@@ -169,14 +173,14 @@ export default async function JobDetailPage({
 
           {job.mustHaveSkills.length > 0 && (
             <div className="mt-6">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">
                 Must-have requirements
               </h2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px]">
                 {job.mustHaveSkills.map((s) => (
                   <span
                     key={s}
-                    className="rounded-md bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900 ring-1 ring-teal-200"
+                    className="rounded border border-[#163a2e]/25 bg-[#eef3f0] px-2.5 py-0.5 text-[#163a2e]"
                   >
                     {s}
                   </span>
@@ -187,14 +191,14 @@ export default async function JobDetailPage({
 
           {job.extractedSkills.length > 0 && (
             <div className="mt-6">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">
                 Key skills detected
               </h2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px]">
                 {job.extractedSkills.map((s) => (
                   <span
                     key={s}
-                    className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                    className="rounded border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-0.5 text-[#5c5c57]"
                   >
                     {s}
                   </span>
@@ -203,56 +207,56 @@ export default async function JobDetailPage({
             </div>
           )}
 
-          <div className="mt-8 border-t border-slate-200 pt-6">
-            <h2 className="text-base font-bold text-slate-900">Full role description</h2>
-            <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+          <div className="mt-8 border-t border-[#e2e1dc] pt-6">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+              Full role description
+            </h2>
+            <div className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-[#2a2a28]">
               {job.descriptionText}
             </div>
           </div>
         </article>
 
-        {/* Action sidebar */}
         <aside className="space-y-4 lg:col-span-4">
-          <div className="card-elevated sticky top-20 rounded-3xl p-6">
+          <div className="panel sticky top-20 p-6">
             {job.applyMode === "direct" ? (
               <DirectApplyForm jobId={job.id} jobTitle={job.title} />
             ) : (
               <div className="space-y-4">
-                <h2 className="text-base font-bold text-slate-900">External partner role</h2>
-                <p className="text-xs leading-relaxed text-slate-600">
-                  This listing is syndicated from{" "}
-                  <strong>{job.sourceAttribution ?? job.source}</strong> with required source
-                  attribution. We display the full details and tools here first — you only leave if
-                  you choose to apply at the source.
+                <h2 className="font-serif text-xl text-[#111110]">External partner role</h2>
+                <p className="text-xs leading-relaxed text-[#5c5c57]">
+                  Syndicated from <strong className="text-[#111110]">{job.sourceAttribution ?? job.source}</strong>{" "}
+                  with required source attribution. Review details and run prep tools here first —
+                  only leave if you decide to apply at the source.
                 </p>
                 <a
                   href={job.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[#163a2e] px-4 py-2.5 text-[13px] font-medium text-white hover:bg-[#1e4d3e]"
                 >
                   Continue to source posting
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
                 <Link
                   href="/for-employers"
-                  className="block rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  className="block rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-3 text-center text-xs font-medium text-[#5c5c57] hover:text-[#111110]"
                 >
                   Hiring for your company? Post direct-apply roles →
                 </Link>
               </div>
             )}
 
-            <div className="mt-5 space-y-2 border-t border-slate-100 pt-5">
+            <div className="mt-5 space-y-2 border-t border-[#e2e1dc] pt-5">
               <Link
                 href="/tailor"
-                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-center text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="block w-full rounded-md border border-[#e2e1dc] bg-white px-4 py-2 text-center text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
               >
                 Tailor resume for this role
               </Link>
               <Link
                 href="/interview"
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                className="block w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-4 py-2 text-center text-xs font-medium text-[#5c5c57] hover:bg-[#f2f2ee] hover:text-[#111110]"
               >
                 Practice interview questions
               </Link>

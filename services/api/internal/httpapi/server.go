@@ -49,10 +49,31 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 	r.Get("/readyz", s.handleReadyz)
 
 	r.Route("/v1", func(v1 chi.Router) {
+		// Public read/stateless routes
 		v1.Get("/pricing", s.handlePricing)
 		v1.Post("/ats/analyze", s.handleAtsAnalyze)
 		v1.Post("/employer/shortlist", s.handleShortlistBatch)
 		v1.Post("/billing/webhooks/paddle", s.handlePaddleWebhook)
+
+		// Auth routes
+		v1.Post("/auth/register", s.handleRegister)
+		v1.Post("/auth/login", s.handleLogin)
+		v1.Post("/auth/logout", s.handleLogout)
+
+		// Authenticated & tenant-scoped B2B routes
+		v1.Group(func(authed chi.Router) {
+			authed.Use(s.requireAuth)
+			authed.Get("/auth/me", s.handleMe)
+
+			authed.Get("/companies", s.handleListCompanies)
+			authed.Post("/companies", s.handleCreateCompany)
+			authed.Get("/companies/{companyID}/jobs", s.handleListCompanyJobs)
+			authed.Post("/companies/{companyID}/jobs", s.handleCreateCompanyJob)
+			authed.Get("/companies/{companyID}/applicants", s.handleListCompanyApplicants)
+			authed.Patch("/companies/{companyID}/applicants/{applicantID}", s.handleUpdateApplicantStage)
+			authed.Put("/companies/{companyID}/applicants/{applicantID}/scorecard", s.handleUpsertScorecard)
+			authed.Post("/companies/{companyID}/batches", s.handleEnqueueShortlistBatch)
+		})
 	})
 
 	return r

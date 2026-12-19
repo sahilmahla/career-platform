@@ -53,10 +53,17 @@ export function Footer() {
               Role Guides &amp; Legal
             </h3>
             <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] text-[#111110]">
-              {ROLE_SEO_GUIDES.slice(0, 6).map((role) => (
-                <li key={role.slug}>
+              {ROLE_SEO_GUIDES.slice(0, 4).map((role) => (
+                <li key={`ats-${role.slug}`}>
                   <Link href={`/ats-checker/${role.slug}`} className="hover:text-[#163a2e]">
-                    {role.shortTitle}
+                    {role.shortTitle} ATS
+                  </Link>
+                </li>
+              ))}
+              {ROLE_SEO_GUIDES.slice(0, 4).map((role) => (
+                <li key={`b2b-${role.slug}`}>
+                  <Link href={`/resume-screening/${role.slug}`} className="hover:text-[#163a2e]">
+                    Hire {role.shortTitle}
                   </Link>
                 </li>
               ))}

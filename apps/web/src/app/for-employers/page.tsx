@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PricingSection } from "@/components/PricingSection";
+import { ROLE_SEO_GUIDES } from "@/data/roles";
 
 export const metadata: Metadata = {
   title: "For Employers & HR — Direct Jobs & Bulk Resume Shortlisting",
@@ -64,6 +65,24 @@ export default function ForEmployersPage() {
               <h2 className="text-sm font-semibold text-[#111110]">{item.title}</h2>
               <p className="mt-2 text-xs leading-relaxed text-[#5c5c57]">{item.desc}</p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-5 pt-12">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 className="font-serif text-2xl text-[#111110]">Role screening rubrics</h2>
+          <span className="font-mono text-[11px] text-[#5c5c57]">Pre-built must-have gates &amp; scorecards</span>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {ROLE_SEO_GUIDES.map((role) => (
+            <Link
+              key={role.slug}
+              href={`/resume-screening/${role.slug}`}
+              className="rounded-md border border-[#e2e1dc] bg-white px-3.5 py-2 text-xs font-medium text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
+            >
+              {role.title} →
+            </Link>
           ))}
         </div>
       </section>

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Career Platform API
-  version: 0.1.0
+  version: 0.2.0
   description: Portable Go modular monolith API powering both B2C candidate tools and B2B HR recruiting workflows.
 servers:
   - url: http://127.0.0.1:8080
@@ -49,3 +49,75 @@ paths:
       responses:
         "200":
           description: Webhook received
+  /v1/auth/register:
+    post:
+      summary: Register account with Argon2id password hash and HttpOnly session cookie
+      responses:
+        "201":
+          description: Created user
+  /v1/auth/login:
+    post:
+      summary: Authenticate with email and password
+      responses:
+        "200":
+          description: Authenticated user
+  /v1/auth/logout:
+    post:
+      summary: Revoke session token and clear cookie
+      responses:
+        "200":
+          description: Signed out
+  /v1/auth/me:
+    get:
+      summary: Return current authenticated user
+      responses:
+        "200":
+          description: Authenticated user
+        "401":
+          description: Unauthorized
+  /v1/companies:
+    get:
+      summary: List companies the authenticated user belongs to
+      responses:
+        "200":
+          description: Company memberships
+    post:
+      summary: Create a new employer company and assign caller as owner
+      responses:
+        "201":
+          description: Created company
+  /v1/companies/{companyID}/jobs:
+    get:
+      summary: List jobs scoped to a company (viewer+)
+      responses:
+        "200":
+          description: Company job list
+    post:
+      summary: Create a direct-apply job scoped to a company (recruiter+)
+      responses:
+        "201":
+          description: Created job
+  /v1/companies/{companyID}/applicants:
+    get:
+      summary: List applicants scoped to a company ordered by match score (viewer+)
+      responses:
+        "200":
+          description: Applicant list
+  /v1/companies/{companyID}/applicants/{applicantID}:
+    patch:
+      summary: Move applicant stage and record history + audit log (hiring_manager+)
+      responses:
+        "200":
+          description: Stage updated
+  /v1/companies/{companyID}/applicants/{applicantID}/scorecard:
+    put:
+      summary: Upsert reviewer 1-5 scorecard for an applicant (hiring_manager+)
+      responses:
+        "200":
+          description: Scorecard saved
+  /v1/companies/{companyID}/batches:
+    post:
+      summary: Enqueue async parse_score_cv worker jobs for a shortlist batch (recruiter+)
+      responses:
+        "202":
+          description: Batch queued
