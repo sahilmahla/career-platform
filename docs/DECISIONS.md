@@ -28,3 +28,17 @@
 - **Context:** Calling an LLM for every scan is expensive, opaque, and risks hallucinated resume metrics.
 - **Decision:** Score formatting, sections, length, and keyword overlap deterministically first ($0). Cache JD extractions by hash. Redact PII before LLM calls. Require `source_fact_id` on every rewritten bullet; emit `[ADD METRIC]` instead of inventing numbers.
 - **Consequences:** Lower cost, transparent scores, high user trust.
+
+## ADR-0005: Complete vendor portability (zero lock-in)
+- **Date:** 2026-12-19
+- **Status:** Accepted
+- **Context:** Founder does not want any third-party platform (Supabase, Cloudflare, AI provider, payment provider) to lock in the product or force surprise pricing later.
+- **Decision:**
+  - **Database:** Plain standard PostgreSQL SQL migrations (`database/migrations/`), accessed only via `DATABASE_URL`. Own `users`, `sessions`, and `oauth_accounts` tables in `public` — do NOT reference `auth.users` or vendor-specific schemas.
+  - **Auth:** Abstracted behind `src/lib/auth.ts` (self-owned session/OAuth tables compatible with Better Auth / Auth.js).
+  - **Storage:** Abstracted behind `src/lib/storage.ts` (`local` disk in dev, S3-compatible API in prod — works with R2, MinIO, S3, Backblaze B2).
+  - **AI:** Abstracted behind `src/modules/ai-gateway/` (OpenAI-compatible API, deterministic mode works with $0).
+  - **Jobs:** Pluggable `JobSource` adapter interface.
+  - **Billing:** Isolated `billing` module (swappable between Paddle / Lemon Squeezy / Stripe).
+  - **Hosting:** Standard Next.js standalone build (`output: 'standalone'`) runnable on Cloudflare, Oracle VM, Coolify, Fly.io, or any Linux host.
+- **Consequences:** Switching any infrastructure vendor is a config + data-dump task (`pg_dump`/`pg_restore`), never a rewrite.
