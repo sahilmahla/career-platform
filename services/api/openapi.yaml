@@ -1,0 +1,51 @@
+openapi: 3.1.0
+info:
+  title: Career Platform API
+  version: 0.1.0
+  description: Portable Go modular monolith API powering both B2C candidate tools and B2B HR recruiting workflows.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /healthz:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: OK
+  /readyz:
+    get:
+      summary: Readiness check (database & storage status)
+      responses:
+        "200":
+          description: Ready
+  /v1/pricing:
+    get:
+      summary: Region-wise pricing catalog (US, UK, EU, CA, AU, IN, ROW)
+      parameters:
+        - name: country
+          in: query
+          schema: { type: string }
+        - name: region
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Pricing catalog with detected region
+  /v1/ats/analyze:
+    post:
+      summary: Transparent rule-based ATS & skill-gap analysis
+      responses:
+        "200":
+          description: Scored breakdown with evidence snippets
+  /v1/employer/shortlist:
+    post:
+      summary: Rank candidate resumes (DOCX/TXT multipart or JSON batch) with optional blind screening
+      responses:
+        "200":
+          description: Ranked shortlist results
+  /v1/billing/webhooks/paddle:
+    post:
+      summary: Paddle Merchant-of-Record HMAC-verified webhook handler
+      responses:
+        "200":
+          description: Webhook received
