@@ -1,8 +1,7 @@
-# Local PostgreSQL stack for testing migrations, auth, job sync, and persistence.
-# Keep stopped when idle on low-RAM machines:
-#   sudo docker compose up -d
-#   DATABASE_URL=postgres://app:changeme-local-only@127.0.0.1:5432/career_platform npm --prefix apps/web run db:migrate
-#   sudo docker compose down
+# Portable full-stack local development topology (PostgreSQL 17 + Go API + Worker).
+# Start Postgres only:   sudo docker compose up -d postgres
+# Run migrations:        DATABASE_URL=postgres://app:changeme-local-only@127.0.0.1:5432/career_platform go -C services/api run ./cmd/api --mode=migrate
+# Full stack:            sudo docker compose --profile full up --build -d
 
 services:
   postgres:
@@ -21,6 +20,34 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  api:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-changeme-local-only}@postgres:5432/career_platform?sslmode=disable
+      ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["--mode=worker"]
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-changeme-local-only}@postgres:5432/career_platform?sslmode=disable
+      WORKER_CONCURRENCY: "4"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:
