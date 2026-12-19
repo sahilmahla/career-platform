@@ -373,7 +373,7 @@ export function ResumeStudio() {
       {/* Live Preview Column */}
       <div className="lg:col-span-6">
         <div
-          className={`sticky top-20 rounded-2xl border border-slate-200 bg-white p-8 shadow-md print:static print:rounded-none print:border-0 print:p-0 print:shadow-none ${
+          className={`resume-sheet sticky top-20 p-8 print:static print:p-0 ${
             template === "classic" ? "font-serif" : "font-sans"
           }`}
         >

@@ -1,25 +1,30 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Source_Serif_4 } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { RegionProvider } from "@/components/RegionProvider";
 import { brand } from "@/config/brand";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const instrumentSerif = Instrument_Serif({
+  weight: "400",
+  style: ["normal", "italic"],
   subsets: ["latin"],
-  variable: "--font-plus-jakarta",
+  variable: "--font-instrument-serif",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const ibmPlexSans = IBM_Plex_Sans({
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-ibm-plex-sans",
   display: "swap",
 });
 
-const sourceSerif = Source_Serif_4({
+const ibmPlexMono = IBM_Plex_Mono({
+  weight: ["400", "500", "600"],
   subsets: ["latin"],
-  variable: "--font-source-serif",
+  variable: "--font-ibm-plex-mono",
   display: "swap",
 });
 
@@ -28,19 +33,18 @@ const baseUrl = brand.appUrl.replace(/\/+$/, "");
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   title: {
-    default: `${brand.name} — Free PDF/DOCX ATS Resume Checker & Career Platform`,
+    default: `${brand.name} — Evidence-First Job Board, ATS & HR Shortlisting`,
     template: `%s | ${brand.name}`,
   },
   description: brand.description,
   keywords: [
     "ATS resume checker",
     "PDF resume analyzer",
-    "DOCX resume checker",
-    "resume tailoring",
-    "job matching",
+    "DOCX resume shortlisting",
+    "HR bulk resume screening",
+    "direct apply job board",
+    "resume builder",
     "interview preparation",
-    "skill gap roadmap",
-    "application tracker",
   ],
   alternates: { canonical: "/" },
   openGraph: {
@@ -66,12 +70,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable} ${sourceSerif.variable}`}
+      className={`${instrumentSerif.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
-      <body className="flex min-h-screen flex-col bg-[#f6f8fb] font-sans text-[#0b1220] antialiased">
-        <Navbar />
-        <div className="flex-1">{children}</div>
-        <Footer />
+      <body className="flex min-h-screen flex-col bg-[#fafaf8] font-sans text-[#111110] antialiased">
+        <RegionProvider>
+          <Navbar />
+          <div className="flex-1">{children}</div>
+          <Footer />
+        </RegionProvider>
       </body>
     </html>
   );

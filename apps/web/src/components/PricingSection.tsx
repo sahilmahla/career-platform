@@ -3,144 +3,173 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { brand } from "@/config/brand";
+import { RegionSwitcher, useRegion } from "@/components/RegionProvider";
 
-export function PricingSection() {
-  const [region, setRegion] = useState<"global" | "in">("global");
+export function PricingSection({ defaultAudience = "b2b" }: { defaultAudience?: "b2c" | "b2b" }) {
+  const { pricing } = useRegion();
+  const [audience, setAudience] = useState<"b2c" | "b2b">(defaultAudience);
 
-  const plans = [
+  const b2bPlans = [
     {
-      name: brand.pricing.free.label,
-      price: region === "in" ? brand.pricing.free.priceInr : brand.pricing.free.priceUsd,
-      cadence: "forever",
-      highlight: false,
-      description: "Everything you need to test fit and organize applications.",
-      features: [
-        "PDF, DOCX & TXT ATS match checks",
-        "Verified job board & match ranking",
-        "Resume Studio (3 ATS-safe templates)",
-        "Application tracker & CSV export",
-        "Interview Q&A & learning roadmaps",
-      ],
-      cta: "Start free",
-      href: "/#checker",
+      name: "Free Pilot",
+      price: `${pricing.symbol}0`,
+      period: "one trial batch",
+      desc: "Validate shortlist accuracy on a real open role before paying.",
+      items: ["1 bulk batch (up to 10 CVs)", "Must-have skill hard gates", "Evidence quotes + sample CSV"],
+      cta: "Run free pilot",
+      href: "/employer/shortlist",
+      primary: false,
     },
     {
-      name: brand.pricing.pass90d.label,
-      price: region === "in" ? brand.pricing.pass90d.priceInr : brand.pricing.pass90d.priceUsd,
-      cadence: "one-time · 90 days",
-      highlight: true,
-      description: "Built for a real 1–3 month job search — no auto-renew traps.",
-      features: [
-        "Unlimited resume versions & tailored diffs",
-        "DOCX + selectable-text PDF exports",
-        "Priority role matching across sources",
-        "Full interview prep answer workspace",
-        "Zero recurring billing surprises",
-      ],
-      cta: "Get notified at checkout launch",
-      href: "/settings",
+      name: "Direct Job Post",
+      price: pricing.b2b.directJobPost,
+      period: "per 30-day listing",
+      desc: "Native on-platform Direct Apply — zero redirects to rival boards.",
+      items: ["Public /jobs/[slug] SEO page", "Auto-ranked applicant inbox", "Pipeline stages & notes", `Optional Featured boost (+${pricing.b2b.featuredBoost})`],
+      cta: "Post a job",
+      href: "/employer/post-job",
+      primary: false,
     },
     {
-      name: brand.pricing.sprint7d.label,
-      price: region === "in" ? brand.pricing.sprint7d.priceInr : brand.pricing.sprint7d.priceUsd,
-      cadence: "one-time · 7 days",
-      highlight: false,
-      description: "Applying intensely this week? Unlock everything for one sprint.",
-      features: [
-        "Full tailoring & export access for 7 days",
-        "Side-by-side evidence diffs",
-        "Cancel-free — expires automatically",
-        "Export all your data anytime",
-      ],
-      cta: "View account",
+      name: "HR Growth",
+      price: pricing.b2b.hrGrowthMonthly,
+      period: "per month",
+      desc: "For growing startups and internal HR teams hiring continuously.",
+      items: ["5 active direct-apply jobs", "500 bulk CV screens / month", "3 team seats & scorecards", "Blind screening + CSV/PDF export"],
+      cta: "Start HR Growth",
+      href: "/employer/shortlist",
+      primary: true,
+    },
+    {
+      name: "Agency / Scale",
+      price: pricing.b2b.agencyScaleMonthly,
+      period: "per month",
+      desc: "For recruitment agencies managing multiple client pipelines.",
+      items: ["20 active jobs across clients", "2,500 CV screens / month", "10 team seats + audit trail", "Client-ready shortlist exports"],
+      cta: "Contact sales",
       href: "/settings",
+      primary: false,
     },
   ];
 
+  const b2cPlans = [
+    {
+      name: "Free",
+      price: `${pricing.symbol}0`,
+      period: "forever",
+      desc: "Check fit, apply directly, and organize active applications.",
+      items: ["3 PDF/DOCX ATS checks / mo", "Unlimited direct job applications", "1 base resume (PDF export)", "15 tracked applications"],
+      cta: "Check resume",
+      href: "/#checker",
+      primary: false,
+    },
+    {
+      name: "7-Day Sprint",
+      price: pricing.b2c.sprint7d,
+      period: "one-time pass",
+      desc: "No auto-renewal. Ideal for an intensive application week.",
+      items: ["Unlimited ATS checks for 7 days", "All 3 templates + DOCX export", "Full evidence-locked diffs", "Interview Q&A practice"],
+      cta: "View account",
+      href: "/settings",
+      primary: false,
+    },
+    {
+      name: "90-Day Search Pass",
+      price: pricing.b2c.pass90d,
+      period: "one-time pass",
+      desc: "Built for a realistic 1–3 month job search with zero churn guilt.",
+      items: ["Unlimited tailored resume versions", "DOCX + selectable-text PDF", "Unlimited interview & roadmaps", "CSV tracker export"],
+      cta: "Choose 90-Day Pass",
+      href: "/settings",
+      primary: true,
+    },
+    {
+      name: "Pro Monthly",
+      price: pricing.b2c.proMonthly,
+      period: "per month",
+      desc: "Flexible monthly billing while actively interviewing.",
+      items: ["Everything in 90-Day Pass", "Cancel in one click anytime", `Add assisted teardown (${pricing.b2c.teardown})`],
+      cta: "Start monthly",
+      href: "/settings",
+      primary: false,
+    },
+  ];
+
+  const plans = audience === "b2b" ? b2bPlans : b2cPlans;
+
   return (
-    <section id="pricing" className="mx-auto max-w-7xl px-5 py-20">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-xl">
-          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">Fair pricing</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Pay for a job search, not a $50/mo trap.
-          </h2>
-          <p className="mt-3 text-sm text-slate-600">
-            Core tools are free right now. When paid passes open, pricing reflects real 1–3 month
-            job searches with transparent purchasing-power parity.
+    <section id="pricing" className="mx-auto max-w-7xl px-5 py-16">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e2e1dc] pb-6">
+        <div>
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+            Regional pricing · {pricing.label} ({pricing.currency})
           </p>
+          <h2 className="mt-2 font-serif text-4xl tracking-tight text-[#111110]">
+            Transparent rates for every market.
+          </h2>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold shadow-xs">
-          <button
-            type="button"
-            onClick={() => setRegion("global")}
-            className={`rounded-lg px-3.5 py-2 transition ${
-              region === "global" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            US / UK / CA / AU
-          </button>
-          <button
-            type="button"
-            onClick={() => setRegion("in")}
-            className={`rounded-lg px-3.5 py-2 transition ${
-              region === "in" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            India (PPP)
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setAudience("b2b")}
+              className={`rounded-[4px] px-3 py-1.5 transition ${
+                audience === "b2b" ? "bg-white text-[#111110]" : "text-[#5c5c57]"
+              }`}
+            >
+              Employers / HR
+            </button>
+            <button
+              type="button"
+              onClick={() => setAudience("b2c")}
+              className={`rounded-[4px] px-3 py-1.5 transition ${
+                audience === "b2c" ? "bg-white text-[#111110]" : "text-[#5c5c57]"
+              }`}
+            >
+              Job Seekers
+            </button>
+          </div>
+          <RegionSwitcher />
         </div>
       </div>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-3">
+      <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {plans.map((plan) => (
           <div
             key={plan.name}
-            className={`flex flex-col rounded-3xl p-7 ${
-              plan.highlight
-                ? "border-2 border-teal-700 bg-slate-900 text-white shadow-xl"
-                : "card-elevated text-slate-900"
+            className={`flex flex-col rounded-[10px] border p-5 ${
+              plan.primary
+                ? "border-[#163a2e] bg-[#163a2e] text-white"
+                : "border-[#e2e1dc] bg-white text-[#111110]"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">{plan.name}</h3>
-              {plan.highlight && (
-                <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 text-xs font-semibold text-teal-300">
-                  Best value
-                </span>
-              )}
-            </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className="font-mono text-4xl font-bold tracking-tight">{plan.price}</span>
-              <span className={`text-xs ${plan.highlight ? "text-slate-300" : "text-slate-500"}`}>
-                {plan.cadence}
+            <h3 className="text-sm font-semibold">{plan.name}</h3>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="font-mono text-3xl font-semibold tracking-tight tabular-nums">
+                {plan.price}
+              </span>
+              <span className={`text-[11px] ${plan.primary ? "text-white/75" : "text-[#5c5c57]"}`}>
+                {plan.period}
               </span>
             </div>
-            <p className={`mt-3 text-sm ${plan.highlight ? "text-slate-300" : "text-slate-600"}`}>
-              {plan.description}
+            <p className={`mt-2.5 text-xs leading-relaxed ${plan.primary ? "text-white/80" : "text-[#5c5c57]"}`}>
+              {plan.desc}
             </p>
-            <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-              {plan.features.map((feature) => (
-                <li key={feature} className="flex items-start gap-2.5">
-                  <Check
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      plan.highlight ? "text-teal-400" : "text-teal-700"
-                    }`}
-                  />
-                  <span className={plan.highlight ? "text-slate-200" : "text-slate-700"}>
-                    {feature}
-                  </span>
+            <ul className="mt-5 flex-1 space-y-2 border-t border-current/10 pt-4 text-xs">
+              {plan.items.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${plan.primary ? "text-white" : "text-[#163a2e]"}`} />
+                  <span className={plan.primary ? "text-white/90" : "text-[#111110]"}>{item}</span>
                 </li>
               ))}
             </ul>
             <Link
               href={plan.href}
-              className={`mt-8 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition ${
-                plan.highlight
-                  ? "bg-teal-500 text-slate-950 hover:bg-teal-400"
-                  : "bg-slate-900 text-white hover:bg-slate-800"
+              className={`mt-6 rounded-md px-3.5 py-2 text-center text-xs font-medium transition ${
+                plan.primary
+                  ? "bg-white text-[#163a2e] hover:bg-[#f2f2ee]"
+                  : "border border-[#e2e1dc] bg-[#fafaf8] text-[#111110] hover:bg-[#f2f2ee]"
               }`}
             >
               {plan.cta}
