@@ -1,32 +1,27 @@
 # Current Status — `career-platform`
 
 - **Last updated:** 2026-12-20
-- **Branch:** `feature/employer-ats-b2b` (PR open against `main`)
+- **Stage:** Master Architecture (`docs/SAD.md`) & Phased Plan (`TASKS.md`) completed on top of merged working prototype
 - **Repository:** `https://github.com/sahilmahla/career-platform` (private)
 - **Production status:** Not deployed
 
 ## Completed
-- **Two-Sided B2B Platform (`docs/B2B-STRATEGY.md`, `database/migrations/0002_employer_b2b.sql`):**
-  - Companies, `company_members`, direct-apply job extensions, `shortlist_batches`, and `job_applicants` pipeline tables (100% standard PostgreSQL).
-  - Deterministic evidence-first candidate ranking engine (`src/modules/shortlist/engine.ts`) with must-have hard gates, verified resume evidence quotes, and verdict tiers (`strong_shortlist | review | hold`).
-  - `/for-employers` landing page (`$0` Pilot / `$99` Direct Job / `$249/mo` HR Growth + India PPP).
-  - `/employer/shortlist` bulk PDF/DOCX screening tool (up to 30 resumes/batch, 1-click 5-candidate demo, expandable evidence drawer, stage selector, recruiter notes, CSV export).
-  - `/employer/post-job` native direct-apply job posting flow.
-  - `/jobs/[id]` full on-platform job detail page + `DirectApplyForm` (no silent bounce to rival job boards; external partner feeds transparently labeled).
-  - `/jobs` upgraded with loading skeletons and detail-page routing; `/tailor` upgraded with direct PDF/DOCX upload.
-- **Core Candidate Platform (merged earlier in PR #3):**
-  - Drag-and-drop PDF/DOCX ATS checker (`/`), 8 curated SEO role pages (`/ats-checker/[role]`), `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`, `/opengraph-image`, Resume Studio (`/resume` with 3 templates + real DOCX export), `/interview`, `/roadmap`, `/tracker`, `/settings`, `/privacy`, `/terms`.
+- **[docs/SAD.md](SAD.md) v1.0:** Complete end-to-end Software Architecture Document covering:
+  - Honest Supabase verdict → **Go modular monolith API + Worker (`services/api`) + plain PostgreSQL 17 + `SKIP LOCKED` queue** (zero Supabase lock-in).
+  - Full B2C (job discovery, direct apply, ATS, studio, tailor, interview, roadmap, tracker) + B2B (companies, RBAC, direct jobs, async bulk CV shortlisting, scorecards, blind screening) + Admin ops.
+  - Region-wise pricing & PPP matrix (`US`, `UK`, `EU`, `CA`, `AU`, `IN`, `ROW`) for both B2C & B2B via Merchant of Record.
+  - **Editorial Utility** human-crafted UI/UX design system (explicitly banning generic glowing/bubbly template patterns).
+  - Security, privacy, GDPR/UK GDPR/DPDP/CCPA compliance, SEO architecture, deployment topology, SLOs, and stage-by-stage cost projections.
+- **[TASKS.md](../TASKS.md):** Extensive Phases 0–9 master execution plan with concrete acceptance criteria.
+- Existing merged prototype on `main` (PR #3 & PR #4): working Next.js app covering `/`, `/jobs`, `/jobs/[id]`, `/resume`, `/tailor`, `/interview`, `/roadmap`, `/tracker`, `/for-employers`, `/employer/shortlist`, `/employer/post-job`, `/ats-checker/[role]`, and migrations `0001_init.sql` + `0002_employer_b2b.sql`.
 
-## Verified Checks
-- `npm run typecheck`: passed
-- `npm test`: `14/14` passed
-- `npm run build`: passed (44/44 static routes generated)
-- `security-scan.sh`: passed (Gitleaks clean)
-- Live standalone HTTP + multi-file batch smoke test (DOCX + TXT uploaded to `/api/employer/shortlist`): `Priya Nair` `87/100` (`strong_shortlist`), `Jamie Retail` `4/100` (`hold`).
-- Visually inspected rendered screenshots of `/for-employers` and `/employer/shortlist`.
+## Open Decisions Before Starting Phase 1 (`services/api` + UI Rebuild)
+1. Confirm final **brand name & domain** (or keep working name temporarily).
+2. Confirm **Go API + Worker (`services/api`) + PostgreSQL 17** backend rebuild.
+3. Confirm **Editorial Utility** accent choice (`#163A2E` forest ink vs `#1E3A5F` deep ink blue).
+4. Confirm Merchant of Record (`Paddle` vs `Lemon Squeezy`).
 
-## Next Steps Before Launch
-1. Merge the B2B PR once CI checks pass.
-2. Connect live PostgreSQL (`DATABASE_URL`), run both migrations (`0001_init.sql` & `0002_employer_b2b.sql`), and test live `post-job -> direct apply -> HR shortlist pipeline` persistence.
-3. Wire payment provider (Paddle / Lemon Squeezy) for `$99` direct job posts and `$249/mo` HR Growth plans.
-4. Pick final brand name/domain (`src/config/brand.ts`) and run legal review on `/privacy` and `/terms`.
+## Next 3 Useful Tasks (per `TASKS.md`)
+1. `P1-1`–`P1-4`: Scaffold `services/api` (Go + `pgx/v5`), migrations `0003..0007`, `argon2id` session auth, and `SKIP LOCKED` worker queue.
+2. `P2-1`–`P2-4`: Rebuild `apps/web` design system (Editorial Utility tokens, `Instrument Serif` + `IBM Plex Sans`/`Mono`, new `/` and B2B HR console shell).
+3. `P3-1`–`P3-3`: Build curated 1,000+ skill taxonomy + v2 weighted evidence scorer + Go PDF/DOCX extraction.

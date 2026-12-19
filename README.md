@@ -39,13 +39,14 @@ cd apps/web && npm run check
 
 ## Documentation
 
-- [Business & Product Analysis](docs/BUSINESS-ANALYSIS.md) — brutally honest market, competitor, legal API, cost, and revenue analysis
-- [Current Status](docs/CURRENT-STATUS.md) — snapshot & decisions waiting on founder
-- [Architecture](docs/ARCHITECTURE.md) — modular monolith, AI safety pipeline, and brand-rename checklist
-- [Database Schema](docs/DATABASE-SCHEMA.md) — PostgreSQL / Supabase schema & RLS checklist
-- [Roadmap](docs/ROADMAP.md) — sharp 7-day MVP scope vs deferred features
-- [Decisions](docs/DECISIONS.md) — ADRs (working name, modular monolith, legal APIs, deterministic-first AI)
-- [Resource Register](docs/RESOURCE-REGISTER.md) — live-verified free-tier limits (`2026-12-19`)
+- **[Software Architecture Document (SAD)](docs/SAD.md)** — **master blueprint** (B2C + B2B, Go backend verdict vs Supabase, async queue, region-wise pricing, Editorial Utility UI/UX design system, security, SEO, scaling, costs)
+- **[Master Execution Plan (TASKS.md)](TASKS.md)** — phased, acceptance-criteria-driven build plan
+- [B2B Strategy](docs/B2B-STRATEGY.md) — unit economics & employer acquisition
+- [Business & Product Analysis](docs/BUSINESS-ANALYSIS.md) — market, competitors, legal job APIs, and revenue math
+- [Current Status](docs/CURRENT-STATUS.md) — live snapshot & next steps
+- [Architecture](docs/ARCHITECTURE.md) — current prototype layout (superseded by `docs/SAD.md` for target architecture)
+- [Database Schema](docs/DATABASE-SCHEMA.md) — PostgreSQL baseline schema
+- [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md) · [Resource Register](docs/RESOURCE-REGISTER.md)
 - [Security](docs/SECURITY.md) · [Runbook](docs/RUNBOOK.md) · [Incidents](docs/INCIDENTS.md)
 
 ## Workflow

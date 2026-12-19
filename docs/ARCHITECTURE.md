@@ -1,5 +1,7 @@
 # Architecture — `career-platform` (Working Name)
 
+> **Master Target Architecture:** See **[docs/SAD.md](SAD.md)** (v1.0) for the full B2C + B2B Software Architecture Document — including the Go backend + PostgreSQL verdict (no Supabase dependency), `SKIP LOCKED` async queue, multi-tenant RBAC, regional pricing, and Editorial Utility UI/UX design system. This file reflects the initial prototype baseline.
+
 ## Design Principles
 1. **Modular monolith first** — zero microservices, zero Kubernetes, zero Redis on Day 1.
 2. **Brand-configurable from line 1** — keep app name, tagline, domain, support email, and theme tokens in a single config module (`brand.config`) so renaming later takes minutes.
