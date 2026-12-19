@@ -1,29 +1,22 @@
 # Current Status — `career-platform`
 
 - **Last updated:** 2026-12-19
-- **Stage:** Phase 0 — Product/business analysis & architecture complete (NO app code written yet)
-- **Current branch / worktree:** `main` (local only; no GitHub repo created yet)
+- **Stage:** Core MVP implemented end-to-end on `feature/day1-foundation` (ready for PR review & DB connection)
+- **Repository:** `https://github.com/sahilmahla/career-platform` (private)
 - **Production status:** Not deployed
 
 ## Completed
-- Scaffolded `~/Developer/projects/career-platform` from `engineering-playbook/templates/project-template` with pre-commit Gitleaks hook.
-- Completed live market/competitor/API/pricing research (Dec 2026).
-- Written:
-  - `docs/BUSINESS-ANALYSIS.md` — brutally honest answers to all 10 co-founder questions
-  - `docs/ARCHITECTURE.md` — modular monolith design + brand-renameable structure
-  - `docs/DATABASE-SCHEMA.md` — PostgreSQL schema with FTS, caching, evidence diff, usage ledger, and RLS checklist
-  - `docs/ROADMAP.md` — sharp 7-day MVP vs cut list
-  - `docs/DECISIONS.md` — ADR-0001..0004
-  - `docs/RESOURCE-REGISTER.md` — verified cloud limits (`2026-12-19`)
+- **Foundation & Portability:** Pure PostgreSQL migration (`database/migrations/0001_init.sql`), `scripts/migrate.mjs`, lazy `pg` pool, single-file brand config (`src/config/brand.ts`), local + S3 storage boundary, `Dockerfile`, and `compose.yml`.
+- **Auth:** Self-owned session auth (`scrypt` password hashing, SHA-256 hashed DB session tokens, HTTP-only `SameSite=Lax` cookies), register/login/logout/me, and one-click account + file deletion.
+- **Jobs (`/jobs`):** Legal-first adapters (`Remotive`, `Arbeitnow`, optional `USAJOBS`), deduplication, stale-job expiry, `scripts/sync-jobs.ts`, Postgres FTS + cached live fallback.
+- **ATS & Tailoring (`/` + `/tailor`):** Deterministic `det-v1` ATS match scorer, evidence-locked bullet diff engine (`sourceFactId`, `[ADD METRIC]`, zero invented numbers), provider-agnostic completion gateway with PII redaction (`src/modules/ai-gateway/`).
+- **Resume Studio (`/resume`):** PDF/DOCX/TXT upload with magic-byte checks (`<= 5 MB`), live editor, 2 ATS-safe single-column templates, selectable-text print-to-PDF export.
+- **Application Tracker (`/tracker`):** Full CRUD against PostgreSQL when signed in, browser-local fallback when offline/signed out, CSV export.
+- **Pages & hygiene:** `/settings`, `/privacy` (draft), `/terms` (draft), `.github/workflows/ci.yml`, `.github/workflows/sync-jobs.yml.example`, `npm audit --omit=dev` clean (`0 vulnerabilities`).
 
-## Known issues & decisions waiting on founder
-1. Approve the **narrowed 7-day MVP** (cut AdSense, learning paths, live mock interviews, bulk ATS scraping).
-2. Confirm **stack choice**: Next.js full-stack modular monolith (fastest 7-day ship) vs Go API + Next.js frontend.
-3. Confirm **initial audience wedge** (e.g., tech/data/product remote + US/UK/CA/AU/IN vs broad non-tech).
-4. Acknowledge the **customer PII / AI API rule**: free dev AI for coding & synthetic testing, commercial no-training API with hard spend cap before real users upload resumes.
-5. Confirm whether to create the private GitHub repo (`career-platform`, easy to rename later).
-
-## Next 3 useful tasks (after approval)
-1. Initialize Day 1 Next.js + TypeScript + Tailwind + `src/config/brand.ts` + Supabase schema migration.
-2. Create private GitHub repo & CI checks.
-3. Build Day 2 Resume Upload + Editable Structured Profile.
+## Needs founder input before public launch
+1. Final product name + domain (`src/config/brand.ts` + `NEXT_PUBLIC_BRAND_NAME`).
+2. Target Postgres host (`DATABASE_URL` — Neon free, Supabase free, or existing Oracle VM) + run `npm run db:migrate`.
+3. Optional keys: `USAJOBS_API_KEY` + `USAJOBS_USER_AGENT`, S3/R2 storage keys, commercial no-training model API key (with hard monthly cap), Paddle/Lemon Squeezy checkout keys.
+4. Legal review of `/privacy` and `/terms` before accepting paying users.
+5. Approval to merge PR and deploy staging/production.

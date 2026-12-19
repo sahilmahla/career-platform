@@ -23,12 +23,12 @@ Read when present:
 Inspect `git status`, current branch, existing tests, and relevant code first.
 
 ## Development commands
-<!-- Replace these placeholders with exact verified commands for this repo. -->
-- Setup: `TODO`
-- Run locally: `TODO`
-- Format / lint: `TODO`
-- Unit tests: `TODO`
-- Build: `TODO`
+- Setup: `cd apps/web && npm install`
+- Run locally: `cd apps/web && npm run dev`
+- Typecheck: `cd apps/web && npm run typecheck`
+- Unit tests: `cd apps/web && npm test`
+- Build: `cd apps/web && npm run build`
+- Full check: `cd apps/web && npm run check`
 - Secret scan: `~/Developer/shared/scripts/security-scan.sh`
 
 ## Ownership & boundaries
