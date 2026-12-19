@@ -9,6 +9,9 @@ interface UserInfo {
   plan: string;
 }
 
+const INPUT_CLS =
+  "w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]";
+
 export function AccountPanel() {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [dbConfigured, setDbConfigured] = useState<boolean | null>(null);
@@ -79,55 +82,54 @@ export function AccountPanel() {
   return (
     <div className="max-w-lg space-y-5">
       {dbConfigured === false && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          PostgreSQL is not connected yet (<code>DATABASE_URL</code> unset). The ATS checker, job
-          board, resume studio, tailorer, and local tracker all work without an account. Set{" "}
-          <code>DATABASE_URL</code> and run <code>npm run db:migrate</code> to enable cloud-synced
-          accounts.
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-950">
+          PostgreSQL is not connected yet (<code className="font-mono text-xs">DATABASE_URL</code> unset).
+          The ATS checker, job board, resume studio, tailorer, and local tracker all work without an
+          account. Set <code className="font-mono text-xs">DATABASE_URL</code> and run migrations to
+          enable synced accounts.
         </div>
       )}
 
       {user ? (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="panel space-y-4 p-6">
           <div>
-            <p className="text-xs font-semibold uppercase text-slate-500">Signed in as</p>
-            <p className="mt-1 text-lg font-semibold text-slate-900">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Signed in as
+            </p>
+            <p className="mt-1 font-serif text-2xl text-[#111110]">
               {user.displayName || user.email}
             </p>
-            <p className="text-sm text-slate-600">{user.email}</p>
-            <p className="mt-2 inline-block rounded-full bg-teal-50 px-3 py-0.5 text-xs font-medium text-teal-800">
+            <p className="text-[13px] text-[#5c5c57]">{user.email}</p>
+            <p className="mt-2 inline-block rounded border border-[#163a2e]/25 bg-[#eef3f0] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#163a2e]">
               Plan: {user.plan}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap gap-2.5 border-t border-[#e2e1dc] pt-4">
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+              className="rounded-md border border-[#e2e1dc] bg-white px-4 py-2 text-[13px] font-medium text-[#111110] hover:bg-[#f2f2ee]"
             >
               Sign out
             </button>
             <button
               type="button"
               onClick={() => void handleDeleteAccount()}
-              className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+              className="rounded-md border border-rose-300 bg-white px-4 py-2 text-[13px] font-medium text-rose-700 hover:bg-rose-50"
             >
               Delete account &amp; data
             </button>
           </div>
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          <div className="flex gap-2 rounded-lg bg-slate-100 p-1 text-sm font-medium">
+        <form onSubmit={handleSubmit} className="panel space-y-4 p-6">
+          <div className="grid grid-cols-2 rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => setMode("register")}
-              className={`flex-1 rounded-md py-1.5 ${
-                mode === "register" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+              className={`rounded-[4px] py-1.5 transition ${
+                mode === "register" ? "bg-white text-[#111110]" : "text-[#5c5c57]"
               }`}
             >
               Create account
@@ -135,8 +137,8 @@ export function AccountPanel() {
             <button
               type="button"
               onClick={() => setMode("login")}
-              className={`flex-1 rounded-md py-1.5 ${
-                mode === "login" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+              className={`rounded-[4px] py-1.5 transition ${
+                mode === "login" ? "bg-white text-[#111110]" : "text-[#5c5c57]"
               }`}
             >
               Sign in
@@ -145,46 +147,42 @@ export function AccountPanel() {
 
           {mode === "register" && (
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-slate-700">Name</span>
-              <input
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
+              <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+                Name
+              </span>
+              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={INPUT_CLS} />
             </label>
           )}
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Email</span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Email
+            </span>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT_CLS} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Password</span>
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Password
+            </span>
             <input
               type="password"
               required
               minLength={mode === "register" ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className={INPUT_CLS}
             />
           </label>
           <button
             type="submit"
-            className="w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+            className="w-full rounded-md bg-[#163a2e] px-4 py-2.5 text-[13px] font-medium text-white hover:bg-[#1e4d3e]"
           >
             {mode === "register" ? "Create free account" : "Sign in"}
           </button>
         </form>
       )}
 
-      {message && <p className="text-sm font-medium text-teal-700">{message}</p>}
-      {error && <p className="text-sm font-medium text-red-700">{error}</p>}
+      {message && <p className="text-[13px] font-medium text-[#163a2e]">{message}</p>}
+      {error && <p className="text-[13px] font-medium text-rose-700">{error}</p>}
     </div>
   );
 }

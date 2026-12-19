@@ -16,6 +16,7 @@ import (
 	"github.com/sahilmahla/career-platform/services/api/internal/db"
 	"github.com/sahilmahla/career-platform/services/api/internal/httpapi"
 	"github.com/sahilmahla/career-platform/services/api/internal/queue"
+	"github.com/sahilmahla/career-platform/services/api/internal/worker"
 )
 
 func main() {
@@ -61,9 +62,7 @@ func main() {
 			logger.Error("DATABASE_URL is required for --mode=worker")
 			os.Exit(1)
 		}
-		handlers := map[string]queue.Handler{
-			"noop": func(_ context.Context, _ queue.Job) error { return nil },
-		}
+		handlers := worker.Handlers(pool)
 		logger.Info("starting background worker", "concurrency", cfg.WorkerConcurrency)
 		for i := 0; i < cfg.WorkerConcurrency; i++ {
 			id := "worker-" + string(rune('a'+i))

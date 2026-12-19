@@ -16,6 +16,8 @@ interface ApplicationItem {
 
 const STATUSES: Status[] = ["saved", "applied", "interview", "offer", "rejected", "archived"];
 const STORAGE_KEY = "cp_local_applications";
+const INPUT_CLS =
+  "rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]";
 
 export function TrackerBoard() {
   const [items, setItems] = useState<ApplicationItem[]>([]);
@@ -146,43 +148,42 @@ export function TrackerBoard() {
   }, {});
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="space-y-5">
+      <div className="panel grid grid-cols-2 divide-x divide-y divide-[#e2e1dc] overflow-hidden sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
         {STATUSES.map((s) => (
-          <div key={s} className="rounded-xl border border-slate-200 bg-white p-3.5 text-center">
-            <div className="text-xl font-bold text-slate-900">{counts[s] ?? 0}</div>
-            <div className="text-xs capitalize text-slate-500">{s}</div>
+          <div key={s} className="p-3.5 text-center">
+            <div className="font-mono text-xl font-semibold text-[#111110] tabular-nums">
+              {counts[s] ?? 0}
+            </div>
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">{s}</div>
           </div>
         ))}
       </div>
 
-      <form
-        onSubmit={addItem}
-        className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-12"
-      >
+      <form onSubmit={addItem} className="panel grid gap-2.5 p-4 sm:grid-cols-12">
         <input
           required
           value={companyName}
           onChange={(e) => setCompanyName(e.target.value)}
           placeholder="Company"
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-3"
+          className={`${INPUT_CLS} sm:col-span-3`}
         />
         <input
           required
           value={roleTitle}
           onChange={(e) => setRoleTitle(e.target.value)}
           placeholder="Role title"
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-3"
+          className={`${INPUT_CLS} sm:col-span-3`}
         />
         <input
           value={jobUrl}
           onChange={(e) => setJobUrl(e.target.value)}
           placeholder="Job URL (optional)"
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-4"
+          className={`${INPUT_CLS} sm:col-span-4`}
         />
         <button
           type="submit"
-          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 sm:col-span-2"
+          className="rounded-md bg-[#163a2e] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1e4d3e] sm:col-span-2"
         >
           Add job
         </button>
@@ -190,16 +191,16 @@ export function TrackerBoard() {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes (optional — referral, deadline, resume version used)"
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-12"
+          className={`${INPUT_CLS} sm:col-span-12`}
         />
       </form>
 
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-[13px] text-rose-700">{error}</p>}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5c5c57]">
         <span>
           Storage mode:{" "}
-          <strong>
+          <strong className="text-[#111110]">
             {mode === "account"
               ? "Synced to your PostgreSQL account"
               : "Local browser (sign in under Account to sync across devices)"}
@@ -209,42 +210,42 @@ export function TrackerBoard() {
           <button
             type="button"
             onClick={exportCsv}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1 font-medium text-slate-800 hover:bg-slate-50"
+            className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
           >
             Export CSV
           </button>
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+      <div className="panel overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="border-b border-[#e2e1dc] bg-[#f2f2ee] font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
             <tr>
-              <th className="px-4 py-3">Company</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Notes</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="px-4 py-2.5">Company</th>
+              <th className="px-4 py-2.5">Role</th>
+              <th className="px-4 py-2.5">Status</th>
+              <th className="px-4 py-2.5">Notes</th>
+              <th className="px-4 py-2.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[#e2e1dc]">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-[#5c5c57]">
                   No applications tracked yet.
                 </td>
               </tr>
             ) : (
               items.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-4 py-3 font-medium text-slate-900">{item.companyName}</td>
-                  <td className="px-4 py-3 text-slate-700">
+                <tr key={item.id} className="hover:bg-[#fafaf8]">
+                  <td className="px-4 py-3 font-medium text-[#111110]">{item.companyName}</td>
+                  <td className="px-4 py-3 text-[#3a3a36]">
                     {item.jobUrl ? (
                       <a
                         href={item.jobUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-teal-700 hover:underline"
+                        className="text-[#163a2e] hover:underline"
                       >
                         {item.roleTitle} ↗
                       </a>
@@ -256,7 +257,7 @@ export function TrackerBoard() {
                     <select
                       value={item.status}
                       onChange={(e) => void updateStatus(item.id, e.target.value as Status)}
-                      className="rounded-md border border-slate-300 px-2 py-1 text-xs capitalize"
+                      className="rounded border border-[#e2e1dc] bg-[#fafaf8] px-2 py-1 text-xs capitalize text-[#111110]"
                     >
                       {STATUSES.map((s) => (
                         <option key={s} value={s}>
@@ -265,12 +266,12 @@ export function TrackerBoard() {
                       ))}
                     </select>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">{item.notes || "—"}</td>
+                  <td className="px-4 py-3 text-xs text-[#5c5c57]">{item.notes || "—"}</td>
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
                       onClick={() => void removeItem(item.id)}
-                      className="text-xs font-medium text-red-600 hover:underline"
+                      className="text-xs font-medium text-rose-700 hover:underline"
                     >
                       Delete
                     </button>

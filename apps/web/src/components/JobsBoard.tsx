@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, FileText, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowUpRight, FileText, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -143,22 +143,21 @@ export function JobsBoard() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Resume Match Banner */}
-      <div className="card-elevated flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
+    <div className="space-y-5">
+      {/* Resume match strip */}
+      <div className="panel flex flex-wrap items-center justify-between gap-4 p-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-            {resumeLabel ? <FileText className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#e2e1dc] bg-[#f2f2ee] text-[#163a2e]">
+            {resumeLabel ? <FileText className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />}
           </div>
           <div>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-[13px] font-semibold text-[#111110]">
               {resumeLabel
-                ? `Matching jobs against: ${resumeLabel}`
-                : "Rank every job by your real resume match"}
+                ? `Matching against: ${resumeLabel}`
+                : "Rank every role against your real resume"}
             </p>
-            <p className="text-xs text-slate-600">
-              Upload your PDF or DOCX once to see % compatibility, matched skills, and missing
-              keywords on every listing.
+            <p className="text-xs text-[#5c5c57]">
+              Attach a PDF or DOCX once to see match %, matched skills, and missing requirements on each row.
             </p>
           </div>
         </div>
@@ -174,18 +173,18 @@ export function JobsBoard() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#111110] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a28] disabled:opacity-60"
           >
             <UploadCloud className="h-3.5 w-3.5" />
             {uploading ? "Parsing..." : resumeLabel ? "Swap PDF / DOCX" : "Upload PDF / DOCX"}
           </button>
           {resumeLabel && (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-1.5 text-xs font-medium text-[#111110]">
               <input
                 type="checkbox"
                 checked={sortByMatch}
                 onChange={(e) => setSortByMatch(e.target.checked)}
-                className="accent-teal-700"
+                className="accent-[#163a2e]"
               />
               Best match first
             </label>
@@ -199,19 +198,19 @@ export function JobsBoard() {
           e.preventDefault();
           void loadJobs(q, workMode, source);
         }}
-        className="card-elevated grid gap-3 rounded-2xl p-4 sm:grid-cols-12"
+        className="panel grid gap-2.5 p-3 sm:grid-cols-12"
       >
         <input
           type="text"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search title, skill, or company (e.g. Go, Python, React)"
-          className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10 sm:col-span-6"
+          className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e] sm:col-span-6"
         />
         <select
           value={workMode}
           onChange={(e) => setWorkMode(e.target.value)}
-          className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 sm:col-span-2"
+          className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-2 text-[13px] text-[#111110] outline-none focus:border-[#163a2e] sm:col-span-2"
         >
           <option value="">All modes</option>
           <option value="remote">Remote</option>
@@ -221,7 +220,7 @@ export function JobsBoard() {
         <select
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          className="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 sm:col-span-2"
+          className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-2 text-[13px] text-[#111110] outline-none focus:border-[#163a2e] sm:col-span-2"
         >
           <option value="">All sources</option>
           <option value="remotive">Remotive</option>
@@ -230,12 +229,13 @@ export function JobsBoard() {
         </select>
         <button
           type="submit"
-          className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 sm:col-span-2"
+          className="rounded-md bg-[#163a2e] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1e4d3e] sm:col-span-2"
         >
           Search
         </button>
       </form>
 
+      {/* Tabs + meta */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5c5c57]">
         <div className="inline-flex rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
           {(["all", "direct", "external"] as const).map((tab) => (
@@ -244,50 +244,46 @@ export function JobsBoard() {
               type="button"
               onClick={() => setApplyTab(tab)}
               className={`rounded-[4px] px-2.5 py-1 transition ${
-                applyTab === tab ? "bg-white text-[#111110]" : "text-[#5c5c57]"
+                applyTab === tab ? "bg-white text-[#111110]" : "text-[#5c5c57] hover:text-[#111110]"
               }`}
             >
               {tab === "all" ? "All jobs" : tab === "direct" ? "Direct Apply Only" : "Partner Feeds"}
             </button>
           ))}
         </div>
-        <span>
+        <span className="font-mono text-[11px] tabular-nums">
           {loading ? "Loading..." : `${enriched.length} listings`}
           {mode === "live" && " · Partner feeds"}
         </span>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">
           {error}
         </div>
       )}
 
-      <div className="grid gap-4">
+      {/* Results list */}
+      <div className="panel divide-y divide-[#e2e1dc] overflow-hidden">
         {loading &&
           Array.from({ length: 4 }).map((_, idx) => (
-            <div key={idx} className="card-elevated animate-pulse rounded-3xl p-6">
+            <div key={idx} className="animate-pulse p-5">
               <div className="flex justify-between gap-4">
                 <div className="space-y-2">
-                  <div className="h-5 w-64 rounded bg-slate-200" />
-                  <div className="h-3.5 w-44 rounded bg-slate-100" />
+                  <div className="h-4 w-64 rounded bg-[#f2f2ee]" />
+                  <div className="h-3 w-44 rounded bg-[#f2f2ee]" />
                 </div>
-                <div className="h-6 w-24 rounded-full bg-slate-100" />
+                <div className="h-5 w-20 rounded bg-[#f2f2ee]" />
               </div>
-              <div className="mt-4 h-3.5 w-full rounded bg-slate-100" />
-              <div className="mt-2 h-3.5 w-3/4 rounded bg-slate-100" />
-              <div className="mt-4 flex gap-2">
-                <div className="h-6 w-16 rounded-md bg-slate-100" />
-                <div className="h-6 w-20 rounded-md bg-slate-100" />
-                <div className="h-6 w-16 rounded-md bg-slate-100" />
-              </div>
+              <div className="mt-3 h-3 w-full rounded bg-[#f2f2ee]" />
+              <div className="mt-2 h-3 w-3/4 rounded bg-[#f2f2ee]" />
             </div>
           ))}
 
         {!loading && enriched.length === 0 && !error && (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
+          <div className="p-10 text-center text-[13px] text-[#5c5c57]">
             No matching listings found. Try broader keywords or paste a job description directly in{" "}
-            <Link href="/tailor" className="font-semibold text-teal-700 underline">
+            <Link href="/tailor" className="font-medium text-[#163a2e] underline underline-offset-2">
               Tailor
             </Link>
             .
@@ -297,63 +293,83 @@ export function JobsBoard() {
         {enriched.map(({ job, match }) => {
           const badgeTone =
             match && match.pct >= 70
-              ? "bg-teal-50 text-teal-800 ring-teal-200"
+              ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]"
               : match && match.pct >= 40
-                ? "bg-amber-50 text-amber-800 ring-amber-200"
-                : "bg-slate-100 text-slate-700 ring-slate-200";
+                ? "border-amber-300 bg-amber-50 text-amber-900"
+                : "border-[#e2e1dc] bg-[#f2f2ee] text-[#5c5c57]";
           return (
-            <article key={job.id} className="card-elevated rounded-3xl p-6 transition hover:border-teal-300">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">{job.title}</h2>
-                  <p className="mt-0.5 text-sm text-slate-600">
+            <article key={job.id} className="p-5 transition hover:bg-[#fafaf8]">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/jobs/${job.id}`}
+                    onClick={() => sendToTailor(job)}
+                    className="text-[16px] font-semibold text-[#111110] hover:text-[#163a2e]"
+                  >
+                    {job.title}
+                  </Link>
+                  <p className="mt-0.5 text-[13px] text-[#5c5c57]">
                     {job.companyName} · {job.location || "Location unspecified"} ·{" "}
                     <span className="capitalize">{job.workMode}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {match && (
-                    <span className={`rounded-full px-3 py-1 font-mono text-xs font-bold ring-1 ${badgeTone}`}>
+                    <span
+                      className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${badgeTone}`}
+                    >
                       {match.pct}% match
                     </span>
                   )}
-                  {job.sourceAttribution && (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                  {job.applyMode === "direct" ? (
+                    <span className="rounded border border-[#163a2e]/25 bg-[#eef3f0] px-2 py-0.5 font-mono text-[11px] font-medium text-[#163a2e]">
+                      Direct apply
+                    </span>
+                  ) : job.sourceAttribution ? (
+                    <span className="rounded border border-[#e2e1dc] bg-[#f2f2ee] px-2 py-0.5 font-mono text-[11px] text-[#5c5c57]">
                       {job.sourceAttribution}
                     </span>
-                  )}
+                  ) : null}
                 </div>
               </div>
 
-              {job.salaryMin || job.salaryMax ? (
-                <p className="mt-2 font-mono text-xs font-semibold text-teal-800">
+              {(job.salaryMin || job.salaryMax) && (
+                <p className="mt-2 font-mono text-xs font-medium text-[#163a2e] tabular-nums">
                   {job.salaryCurrency ?? "USD"} {job.salaryMin?.toLocaleString() ?? "?"} –{" "}
                   {job.salaryMax?.toLocaleString() ?? "?"}
                 </p>
-              ) : null}
+              )}
 
-              <p className="mt-3 text-sm leading-relaxed text-slate-700">{job.descriptionSnippet}…</p>
+              <p className="mt-2.5 text-[13px] leading-relaxed text-[#3a3a36]">
+                {job.descriptionSnippet}…
+              </p>
 
               {match ? (
-                <div className="mt-4 flex flex-wrap gap-1.5">
+                <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
                   {match.matched.slice(0, 6).map((s) => (
-                    <span key={`m-${s}`} className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 ring-1 ring-teal-200/70">
+                    <span
+                      key={`m-${s}`}
+                      className="rounded border border-[#163a2e]/20 bg-[#eef3f0] px-2 py-0.5 text-[#163a2e]"
+                    >
                       ✓ {s}
                     </span>
                   ))}
                   {match.missing.slice(0, 5).map((s) => (
-                    <span key={`x-${s}`} className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200/70">
+                    <span
+                      key={`x-${s}`}
+                      className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-900"
+                    >
                       + {s}
                     </span>
                   ))}
                 </div>
               ) : (
                 job.extractedSkills.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
                     {job.extractedSkills.slice(0, 8).map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                        className="rounded border border-[#e2e1dc] bg-[#fafaf8] px-2 py-0.5 text-[#5c5c57]"
                       >
                         {skill}
                       </span>
@@ -362,26 +378,26 @@ export function JobsBoard() {
                 )
               )}
 
-              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Link
                   href={`/jobs/${job.id}`}
                   onClick={() => sendToTailor(job)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#111110] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a28]"
                 >
-                  {job.applyMode === "direct" ? "View & Apply Directly" : "View Full Details"}
+                  {job.applyMode === "direct" ? "View & apply directly" : "View full details"}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
                 <Link
                   href="/tailor"
                   onClick={() => sendToTailor(job)}
-                  className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                  className="rounded-md bg-[#163a2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1e4d3e]"
                 >
                   Tailor resume
                 </Link>
                 <Link
                   href="/interview"
                   onClick={() => sendToTailor(job)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
                 >
                   Prep interview
                 </Link>

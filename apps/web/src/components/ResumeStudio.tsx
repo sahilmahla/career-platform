@@ -29,9 +29,12 @@ const INITIAL_DRAFT: StructuredResume = {
 
 const TEMPLATE_META: Array<{ id: TemplateId; name: string; note: string }> = [
   { id: "classic", name: "Classic Serif", note: "Centered header, timeless ATS layout" },
-  { id: "modern", name: "Modern Slate", note: "Teal hairline accent, crisp sans-serif" },
+  { id: "modern", name: "Modern Forest", note: "Forest hairline rule, clean sans-serif" },
   { id: "executive", name: "Executive Minimal", note: "Left-aligned sharp ink hierarchy" },
 ];
+
+const INPUT_CLS =
+  "w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]";
 
 export function ResumeStudio() {
   const [resume, setResume] = useState<StructuredResume>(INITIAL_DRAFT);
@@ -162,10 +165,7 @@ export function ResumeStudio() {
   function addBullet() {
     setResume((prev) => ({
       ...prev,
-      bullets: [
-        ...prev.bullets,
-        { id: `fact-${Date.now()}`, section: "experience", text: "" },
-      ],
+      bullets: [...prev.bullets, { id: `fact-${Date.now()}`, section: "experience", text: "" }],
     }));
   }
 
@@ -173,31 +173,26 @@ export function ResumeStudio() {
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Editor Column */}
       <div className="space-y-4 print:hidden lg:col-span-6">
-        <div className="card-elevated flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
+        <div className="panel flex flex-wrap items-center justify-between gap-4 p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-              <FileText className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#e2e1dc] bg-[#f2f2ee] text-[#163a2e]">
+              <FileText className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Import existing resume</h2>
-              <p className="text-xs text-slate-500">PDF, DOCX, or TXT up to 5 MB.</p>
+              <h2 className="text-[13px] font-semibold text-[#111110]">Import existing resume</h2>
+              <p className="text-xs text-[#5c5c57]">PDF, DOCX, or TXT up to 5 MB.</p>
             </div>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#111110] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2a2a28]">
             <UploadCloud className="h-3.5 w-3.5" />
             {uploading ? "Parsing..." : "Upload PDF / DOCX"}
-            <input
-              type="file"
-              accept=".pdf,.docx,.txt,.md"
-              onChange={handleFileUpload}
-              className="sr-only"
-            />
+            <input type="file" accept=".pdf,.docx,.txt,.md" onChange={handleFileUpload} className="sr-only" />
           </label>
         </div>
 
         {/* Template selector */}
-        <div className="card-elevated rounded-2xl p-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="panel p-4">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
             ATS-Safe Template
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -206,58 +201,58 @@ export function ResumeStudio() {
                 key={t.id}
                 type="button"
                 onClick={() => setTemplate(t.id)}
-                className={`rounded-xl border p-3 text-left transition ${
+                className={`rounded-md border p-3 text-left transition ${
                   template === t.id
-                    ? "border-teal-600 bg-teal-50/70 ring-1 ring-teal-600/30"
-                    : "border-slate-200 bg-white hover:border-slate-300"
+                    ? "border-[#163a2e] bg-[#eef3f0]"
+                    : "border-[#e2e1dc] bg-[#fafaf8] hover:border-[#cfcec6]"
                 }`}
               >
-                <span className="block text-xs font-bold text-slate-900">{t.name}</span>
-                <span className="mt-0.5 block text-[11px] text-slate-500">{t.note}</span>
+                <span className="block text-xs font-semibold text-[#111110]">{t.name}</span>
+                <span className="mt-0.5 block text-[11px] text-[#5c5c57]">{t.note}</span>
               </button>
             ))}
           </div>
         </div>
 
         {/* Fields */}
-        <div className="card-elevated space-y-4 rounded-2xl p-5">
+        <div className="panel space-y-4 p-5">
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Version label</span>
-            <input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
-            />
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Version label
+            </span>
+            <input value={label} onChange={(e) => setLabel(e.target.value)} className={INPUT_CLS} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
               Header &amp; contact line
             </span>
             <input
               value={resume.contactLine}
               onChange={(e) => setResume((p) => ({ ...p, contactLine: e.target.value }))}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+              className={INPUT_CLS}
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Summary</span>
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Summary
+            </span>
             <textarea
               rows={3}
               value={resume.summary}
               onChange={(e) => setResume((p) => ({ ...p, summary: e.target.value }))}
-              className="w-full rounded-xl border border-slate-300 p-2.5 text-sm outline-none focus:border-teal-600"
+              className={INPUT_CLS}
             />
           </label>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">
-                Experience / project bullets ({resume.bullets.length})
+              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+                Experience bullets ({resume.bullets.length})
               </span>
               <button
                 type="button"
                 onClick={addBullet}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#163a2e] hover:underline"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add bullet
@@ -272,22 +267,17 @@ export function ResumeStudio() {
                     onChange={(e) =>
                       setResume((p) => ({
                         ...p,
-                        bullets: p.bullets.map((b, i) =>
-                          i === idx ? { ...b, text: e.target.value } : b,
-                        ),
+                        bullets: p.bullets.map((b, i) => (i === idx ? { ...b, text: e.target.value } : b)),
                       }))
                     }
-                    className="w-full rounded-xl border border-slate-300 p-2 text-sm outline-none focus:border-teal-600"
+                    className={INPUT_CLS}
                   />
                   <button
                     type="button"
                     onClick={() =>
-                      setResume((p) => ({
-                        ...p,
-                        bullets: p.bullets.filter((_, i) => i !== idx),
-                      }))
+                      setResume((p) => ({ ...p, bullets: p.bullets.filter((_, i) => i !== idx) }))
                     }
-                    className="self-start rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    className="self-start rounded-md p-2 text-[#8c8c85] hover:bg-[#f2f2ee] hover:text-rose-700"
                     title="Remove bullet"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -298,7 +288,7 @@ export function ResumeStudio() {
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
               Skills (comma-separated)
             </span>
             <input
@@ -312,12 +302,12 @@ export function ResumeStudio() {
                     .filter(Boolean),
                 }))
               }
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+              className={INPUT_CLS}
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
               Education (one per line)
             </span>
             <textarea
@@ -332,16 +322,16 @@ export function ResumeStudio() {
                     .filter(Boolean),
                 }))
               }
-              className="w-full rounded-xl border border-slate-300 p-2.5 text-sm outline-none focus:border-teal-600"
+              className={INPUT_CLS}
             />
           </label>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e1dc] pt-4">
             <button
               type="button"
               onClick={() => void exportDocx()}
               disabled={exporting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#163a2e] px-4 py-2 text-xs font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-60"
             >
               <Download className="h-3.5 w-3.5" />
               {exporting ? "Generating..." : "Download DOCX"}
@@ -349,7 +339,7 @@ export function ResumeStudio() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#111110] px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a28]"
             >
               <Printer className="h-3.5 w-3.5" />
               Export PDF
@@ -358,14 +348,14 @@ export function ResumeStudio() {
               type="button"
               onClick={() => void saveToAccount()}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-white px-4 py-2 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee] disabled:opacity-60"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? "Saving..." : "Save draft"}
             </button>
           </div>
 
-          {message && <p className="text-xs font-medium text-teal-700">{message}</p>}
+          {message && <p className="text-xs font-medium text-[#163a2e]">{message}</p>}
           {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
         </div>
       </div>
@@ -377,7 +367,7 @@ export function ResumeStudio() {
             template === "classic" ? "font-serif" : "font-sans"
           }`}
         >
-          <div className="mb-4 flex items-center justify-between border-b border-dashed border-slate-200 pb-2 text-[11px] font-sans font-medium uppercase tracking-wider text-slate-400 print:hidden">
+          <div className="mb-4 flex items-center justify-between border-b border-dashed border-[#e2e1dc] pb-2 font-mono text-[10px] uppercase tracking-wider text-[#8c8c85] print:hidden">
             <span>Live preview · {template}</span>
             <span>Selectable ATS text</span>
           </div>
@@ -385,38 +375,40 @@ export function ResumeStudio() {
           <header
             className={
               template === "classic"
-                ? "border-b border-slate-900 pb-3 text-center"
+                ? "border-b border-[#111110] pb-3 text-center"
                 : template === "modern"
-                  ? "border-b-2 border-teal-700 pb-3"
-                  : "border-b border-slate-300 pb-3"
+                  ? "border-b-2 border-[#163a2e] pb-3"
+                  : "border-b border-[#cfcec6] pb-3"
             }
           >
-            <p className="text-sm font-bold tracking-tight text-slate-950">{resume.contactLine}</p>
+            <p className="text-[13px] font-semibold tracking-tight text-[#111110]">
+              {resume.contactLine}
+            </p>
           </header>
 
           {resume.summary && (
             <section className="mt-5">
               <h3
-                className={`text-xs font-bold uppercase tracking-widest ${
-                  template === "modern" ? "text-teal-800" : "text-slate-900"
+                className={`font-mono text-[10px] font-semibold uppercase tracking-widest ${
+                  template === "modern" ? "text-[#163a2e]" : "text-[#111110]"
                 }`}
               >
                 Summary
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{resume.summary}</p>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#2a2a28]">{resume.summary}</p>
             </section>
           )}
 
           {resume.bullets.length > 0 && (
             <section className="mt-5">
               <h3
-                className={`text-xs font-bold uppercase tracking-widest ${
-                  template === "modern" ? "text-teal-800" : "text-slate-900"
+                className={`font-mono text-[10px] font-semibold uppercase tracking-widest ${
+                  template === "modern" ? "text-[#163a2e]" : "text-[#111110]"
                 }`}
               >
                 Experience &amp; Impact
               </h3>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-800">
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed text-[#2a2a28]">
                 {resume.bullets.map((b) => (
                   <li key={b.id}>{b.text || "—"}</li>
                 ))}
@@ -427,13 +419,13 @@ export function ResumeStudio() {
           {resume.skills.length > 0 && (
             <section className="mt-5">
               <h3
-                className={`text-xs font-bold uppercase tracking-widest ${
-                  template === "modern" ? "text-teal-800" : "text-slate-900"
+                className={`font-mono text-[10px] font-semibold uppercase tracking-widest ${
+                  template === "modern" ? "text-[#163a2e]" : "text-[#111110]"
                 }`}
               >
                 Technical Skills
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-[#2a2a28]">
                 {resume.skills.join("  ·  ")}
               </p>
             </section>
@@ -442,13 +434,13 @@ export function ResumeStudio() {
           {resume.education.length > 0 && (
             <section className="mt-5">
               <h3
-                className={`text-xs font-bold uppercase tracking-widest ${
-                  template === "modern" ? "text-teal-800" : "text-slate-900"
+                className={`font-mono text-[10px] font-semibold uppercase tracking-widest ${
+                  template === "modern" ? "text-[#163a2e]" : "text-[#111110]"
                 }`}
               >
                 Education
               </h3>
-              <ul className="mt-1.5 space-y-1 text-sm text-slate-800">
+              <ul className="mt-1.5 space-y-1 text-[13px] text-[#2a2a28]">
                 {resume.education.map((edu) => (
                   <li key={edu}>{edu}</li>
                 ))}

@@ -1,15 +1,18 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AnswerFeedback, InterviewQuestion } from "@/modules/interview/generator";
 
 const CATEGORY_STYLES: Record<InterviewQuestion["category"], string> = {
-  technical: "bg-teal-50 text-teal-800 ring-teal-200",
-  gap: "bg-amber-50 text-amber-800 ring-amber-200",
-  architecture: "bg-indigo-50 text-indigo-800 ring-indigo-200",
-  behavioral: "bg-slate-100 text-slate-800 ring-slate-200",
+  technical: "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]",
+  gap: "border-amber-200 bg-amber-50 text-amber-900",
+  architecture: "border-[#cfcec6] bg-[#f2f2ee] text-[#111110]",
+  behavioral: "border-[#e2e1dc] bg-[#fafaf8] text-[#5c5c57]",
 };
+
+const INPUT_CLS =
+  "w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]";
 
 export function InterviewPrep() {
   const [roleTitle, setRoleTitle] = useState("");
@@ -103,13 +106,12 @@ export function InterviewPrep() {
   const activeFeedback = activeQuestion ? feedbacks[activeQuestion.id] : undefined;
 
   return (
-    <div className="space-y-8">
-      <form onSubmit={generate} className="card-elevated space-y-4 rounded-3xl p-6 sm:p-8">
+    <div className="space-y-6">
+      <form onSubmit={generate} className="panel space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
-            <Sparkles className="h-3.5 w-3.5" />
-            Role-specific mock Q&amp;A + STAR evaluator
-          </div>
+          <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Role-specific mock deck · STAR rubric evaluator
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -118,25 +120,29 @@ export function InterviewPrep() {
                 "Build reliable Go and PostgreSQL REST APIs with Docker, Redis caching, CI/CD pipelines via GitHub Actions, unit testing, and cloud security.",
               );
             }}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
           >
             Load sample role
           </button>
         </div>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Target role title</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Target role title
+          </span>
           <input
             value={roleTitle}
             onChange={(e) => setRoleTitle(e.target.value)}
             placeholder="e.g. Senior Backend Engineer"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+            className={INPUT_CLS}
           />
         </label>
 
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-slate-800">Job description</span>
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Job description
+            </span>
             <textarea
               required
               minLength={30}
@@ -144,19 +150,19 @@ export function InterviewPrep() {
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
               placeholder="Paste the job posting to generate targeted technical, gap, and behavioral questions..."
-              className="w-full rounded-2xl border border-slate-300 p-3 text-sm outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+              className={INPUT_CLS}
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-slate-800">
-              Your resume text (optional — highlights gap questions)
+            <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+              Your resume text (optional)
             </span>
             <textarea
               rows={6}
               value={resumeText}
               onChange={(e) => setResumeText(e.target.value)}
               placeholder="Auto-loaded if you ran an ATS check or edited Resume Studio..."
-              className="w-full rounded-2xl border border-slate-300 p-3 text-sm outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+              className={INPUT_CLS}
             />
           </label>
         </div>
@@ -164,7 +170,7 @@ export function InterviewPrep() {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-md bg-[#163a2e] px-5 py-2.5 text-[13px] font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-60"
         >
           {loading ? "Generating questions..." : "Generate interview deck"}
           <ArrowRight className="h-4 w-4" />
@@ -172,14 +178,14 @@ export function InterviewPrep() {
       </form>
 
       {error && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <p className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">
           {error}
         </p>
       )}
 
       {questions.length > 0 && activeQuestion && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-5">
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="panel divide-y divide-[#e2e1dc] overflow-hidden lg:col-span-5">
             {questions.map((q, i) => {
               const selected = q.id === activeQuestion.id;
               const fb = feedbacks[q.id];
@@ -188,49 +194,51 @@ export function InterviewPrep() {
                   key={q.id}
                   type="button"
                   onClick={() => setActiveId(q.id)}
-                  className={`w-full rounded-2xl border p-4 text-left transition ${
-                    selected
-                      ? "border-teal-600 bg-teal-50/50 shadow-xs"
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                  className={`block w-full p-4 text-left transition ${
+                    selected ? "bg-[#eef3f0]" : "bg-white hover:bg-[#fafaf8]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ring-1 ${CATEGORY_STYLES[q.category]}`}
+                      className={`rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase ${CATEGORY_STYLES[q.category]}`}
                     >
                       {q.category} · {q.focus}
                     </span>
                     {fb ? (
-                      <span className="font-mono text-xs font-bold text-teal-800">{fb.score}/100</span>
+                      <span className="font-mono text-xs font-semibold text-[#163a2e] tabular-nums">
+                        {fb.score}/100
+                      </span>
                     ) : (
-                      <span className="font-mono text-[11px] text-slate-400">#{i + 1}</span>
+                      <span className="font-mono text-[11px] text-[#8c8c85] tabular-nums">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
                     )}
                   </div>
-                  <p className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">{q.prompt}</p>
+                  <p className="mt-2 line-clamp-2 text-[13px] font-medium text-[#111110]">{q.prompt}</p>
                 </button>
               );
             })}
           </div>
 
-          <div className="card-elevated space-y-5 rounded-3xl p-6 lg:col-span-7">
+          <div className="panel space-y-5 p-6 lg:col-span-7">
             <div>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold capitalize ring-1 ${CATEGORY_STYLES[activeQuestion.category]}`}
+                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase ${CATEGORY_STYLES[activeQuestion.category]}`}
               >
-                <MessageSquare className="h-3.5 w-3.5" />
+                <MessageSquare className="h-3 w-3" />
                 {activeQuestion.category} · {activeQuestion.focus}
               </span>
-              <h2 className="mt-3 text-xl font-bold leading-snug text-slate-900">
+              <h2 className="mt-3 font-serif text-2xl leading-snug text-[#111110]">
                 {activeQuestion.prompt}
               </h2>
-              <p className="mt-2 text-xs text-slate-600">
-                <strong>Tip:</strong> {activeQuestion.tip}
+              <p className="mt-2 text-xs text-[#5c5c57]">
+                <strong className="text-[#111110]">Tip:</strong> {activeQuestion.tip}
               </p>
             </div>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Your practice answer (STAR structure)
+              <span className="mb-1.5 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+                Practice answer (STAR structure)
               </span>
               <textarea
                 rows={7}
@@ -238,8 +246,8 @@ export function InterviewPrep() {
                 onChange={(e) =>
                   setAnswers((prev) => ({ ...prev, [activeQuestion.id]: e.target.value }))
                 }
-                placeholder="Situation: ...\nTask: ...\nAction: I designed / built / tested...\nResult: ..."
-                className="w-full rounded-2xl border border-slate-300 p-3.5 text-sm leading-relaxed outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                placeholder={"Situation: ...\nTask: ...\nAction: I designed / built / tested...\nResult: ..."}
+                className={INPUT_CLS}
               />
             </label>
 
@@ -247,19 +255,19 @@ export function InterviewPrep() {
               type="button"
               onClick={() => void evaluateActive(activeQuestion)}
               disabled={evaluating}
-              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="rounded-md bg-[#111110] px-5 py-2 text-[13px] font-medium text-white hover:bg-[#2a2a28] disabled:opacity-60"
             >
               {evaluating ? "Evaluating..." : "Score my answer"}
             </button>
 
             {activeFeedback && (
-              <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <div className="space-y-4 rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-slate-900">
+                  <span className="text-[13px] font-semibold text-[#111110]">
                     Answer Readiness:{" "}
-                    <span className="font-mono text-teal-700">{activeFeedback.score}/100</span>
+                    <span className="font-mono text-[#163a2e] tabular-nums">{activeFeedback.score}/100</span>
                   </span>
-                  <span className="font-mono text-xs text-slate-500">
+                  <span className="font-mono text-[11px] text-[#5c5c57] tabular-nums">
                     {activeFeedback.wordCount} words
                   </span>
                 </div>
@@ -270,10 +278,10 @@ export function InterviewPrep() {
                     return (
                       <div
                         key={beat}
-                        className={`rounded-xl border px-3 py-2 text-center text-xs font-semibold capitalize ${
+                        className={`rounded border px-3 py-1.5 text-center font-mono text-[11px] font-medium uppercase ${
                           ok
-                            ? "border-teal-200 bg-teal-50 text-teal-800"
-                            : "border-slate-200 bg-white text-slate-400"
+                            ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]"
+                            : "border-[#e2e1dc] bg-white text-[#8c8c85]"
                         }`}
                       >
                         {ok ? "✓ " : "○ "}
@@ -284,10 +292,10 @@ export function InterviewPrep() {
                 </div>
 
                 {activeFeedback.strengths.length > 0 && (
-                  <ul className="space-y-1 text-xs text-teal-900">
+                  <ul className="space-y-1 text-xs text-[#163a2e]">
                     {activeFeedback.strengths.map((s) => (
                       <li key={s} className="flex items-start gap-1.5">
-                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         {s}
                       </li>
                     ))}
@@ -296,8 +304,8 @@ export function InterviewPrep() {
 
                 {activeFeedback.improvements.length > 0 && (
                   <div>
-                    <p className="text-xs font-semibold text-slate-800">How to sharpen it:</p>
-                    <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-700">
+                    <p className="text-xs font-semibold text-[#111110]">How to sharpen it:</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-[#5c5c57]">
                       {activeFeedback.improvements.map((item) => (
                         <li key={item}>{item}</li>
                       ))}

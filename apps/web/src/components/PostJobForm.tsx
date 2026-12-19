@@ -4,6 +4,9 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+const INPUT_CLS =
+  "w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]";
+
 export function PostJobForm() {
   const [companyName, setCompanyName] = useState("");
   const [title, setTitle] = useState("");
@@ -62,46 +65,49 @@ export function PostJobForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card-elevated max-w-3xl space-y-5 rounded-3xl p-6 sm:p-8">
+    <form onSubmit={handleSubmit} className="panel max-w-3xl space-y-5 p-6">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Company name *</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Company name *
+          </span>
           <input
             required
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
             placeholder="Acme Labs"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600"
+            className={INPUT_CLS}
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Role title *</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Role title *
+          </span>
           <input
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Senior Backend Engineer"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600"
+            className={INPUT_CLS}
           />
         </label>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Location *</span>
-          <input
-            required
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-          />
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Location *
+          </span>
+          <input required value={location} onChange={(e) => setLocation(e.target.value)} className={INPUT_CLS} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Work mode</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Work mode
+          </span>
           <select
             value={workMode}
             onChange={(e) => setWorkMode(e.target.value as "remote" | "hybrid" | "onsite")}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            className={INPUT_CLS}
           >
             <option value="remote">Remote</option>
             <option value="hybrid">Hybrid</option>
@@ -109,13 +115,15 @@ export function PostJobForm() {
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Type</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Type
+          </span>
           <select
             value={employmentType}
             onChange={(e) =>
               setEmploymentType(e.target.value as "full_time" | "part_time" | "contract" | "internship")
             }
-            className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            className={INPUT_CLS}
           >
             <option value="full_time">Full-time</option>
             <option value="part_time">Part-time</option>
@@ -127,69 +135,71 @@ export function PostJobForm() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Currency</span>
-          <select
-            value={salaryCurrency}
-            onChange={(e) => setSalaryCurrency(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-          >
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Currency
+          </span>
+          <select value={salaryCurrency} onChange={(e) => setSalaryCurrency(e.target.value)} className={INPUT_CLS}>
             <option value="USD">USD</option>
-            <option value="INR">INR</option>
             <option value="GBP">GBP</option>
             <option value="EUR">EUR</option>
             <option value="CAD">CAD</option>
             <option value="AUD">AUD</option>
+            <option value="INR">INR</option>
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Salary min</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Salary min
+          </span>
           <input
             type="number"
             value={salaryMin}
             onChange={(e) => setSalaryMin(e.target.value)}
             placeholder="90000"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            className={`${INPUT_CLS} font-mono tabular-nums`}
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">Salary max</span>
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
+            Salary max
+          </span>
           <input
             type="number"
             value={salaryMax}
             onChange={(e) => setSalaryMax(e.target.value)}
             placeholder="140000"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            className={`${INPUT_CLS} font-mono tabular-nums`}
           />
         </label>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
             Department (optional)
           </span>
           <input
             value={department}
             onChange={(e) => setDepartment(e.target.value)}
             placeholder="Engineering"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            className={INPUT_CLS}
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-700">
+          <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
             Must-have skills (comma-separated)
           </span>
           <input
             value={mustHaveSkills}
             onChange={(e) => setMustHaveSkills(e.target.value)}
             placeholder="Go, PostgreSQL, Docker"
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            className={INPUT_CLS}
           />
         </label>
       </div>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-semibold text-slate-700">
+        <span className="mb-1 block font-mono text-[11px] font-medium uppercase tracking-wider text-[#5c5c57]">
           Full job description *
         </span>
         <textarea
@@ -199,30 +209,28 @@ export function PostJobForm() {
           value={descriptionText}
           onChange={(e) => setDescriptionText(e.target.value)}
           placeholder="Outline responsibilities, required skills, nice-to-haves, and hiring process..."
-          className="w-full rounded-2xl border border-slate-300 p-3.5 text-sm outline-none focus:border-teal-600"
+          className={INPUT_CLS}
         />
       </label>
 
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+        className="inline-flex items-center gap-2 rounded-md bg-[#163a2e] px-5 py-2.5 text-[13px] font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-60"
       >
         {submitting ? "Publishing..." : "Publish Direct-Apply Job"}
         <ArrowRight className="h-4 w-4" />
       </button>
 
-      {error && <p className="text-sm font-medium text-rose-700">{error}</p>}
+      {error && <p className="text-[13px] font-medium text-rose-700">{error}</p>}
       {published && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
-          <p className="flex items-center gap-2 font-semibold">
-            <CheckCircle2 className="h-4 w-4 text-teal-700" />
-            {published.persisted
-              ? "Job published with on-platform Direct Apply!"
-              : published.message}
+        <div className="rounded-md border border-[#163a2e]/25 bg-[#eef3f0] p-4 text-[13px] text-[#111110]">
+          <p className="flex items-center gap-2 font-semibold text-[#163a2e]">
+            <CheckCircle2 className="h-4 w-4" />
+            {published.persisted ? "Job published with on-platform Direct Apply." : published.message}
           </p>
           {published.url && (
-            <Link href={published.url} className="mt-2 inline-block font-semibold underline">
+            <Link href={published.url} className="mt-2 inline-block font-medium text-[#163a2e] underline underline-offset-2">
               View live listing →
             </Link>
           )}

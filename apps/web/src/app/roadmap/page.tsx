@@ -10,15 +10,15 @@ export const metadata: Metadata = {
 
 export default function RoadmapPage() {
   return (
-    <main className="mx-auto max-w-7xl px-5 py-12">
+    <main className="mx-auto max-w-7xl px-5 py-10">
       <div className="mb-8 max-w-2xl">
-        <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#163a2e]">
           Skill-gap roadmap
         </p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-          Turn missing keywords into a concrete study plan.
+        <h1 className="mt-2 font-serif text-4xl leading-tight text-[#111110] sm:text-5xl">
+          Turn missing keywords into a study plan.
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600">
+        <p className="mt-3 text-[14px] leading-relaxed text-[#5c5c57]">
           Organized by Beginner, Intermediate, and Advanced milestones with official free
           documentation, hands-on portfolio projects, and progress tracking saved in your browser.
         </p>
