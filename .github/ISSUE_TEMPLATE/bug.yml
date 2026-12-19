@@ -1,0 +1,23 @@
+name: Bug Report
+description: Report a defect or regression
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Actual vs Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs / Errors (redact all secrets and PII!)
+    validations:
+      required: false

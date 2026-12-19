@@ -1,0 +1,28 @@
+name: Feature
+description: Propose or scope a new feature
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / User Goal
+      description: What problem does this solve and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Checklist of verifiable outcomes.
+      value: |
+        - [ ] 
+        - [ ] Tests added and passing
+        - [ ] Docs updated if behavior/API changed
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Security, Data & Cost Impact
+      description: Mention auth, migrations, free-tier limits, or "None".

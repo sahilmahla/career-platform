@@ -1,0 +1,67 @@
+# Rename to deploy.yml only when staging & production resources exist.
+# Requires GitHub Environments named "staging" and "production"
+# (with Required Reviewers enabled on "production" if your GitHub plan supports it,
+# otherwise use workflow_dispatch approval manually).
+#
+# Never store paid API keys or long-lived admin tokens here.
+# Prefer scoped Cloudflare API tokens (Pages/Workers deploy only).
+
+name: Deploy (Cloudflare example)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: "Deploy to production (human approval required)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    name: Deploy to staging
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy Pages (staging)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=REPLACE_ME_STAGING
+      - name: Smoke test staging
+        run: curl -fsS --retry 3 --retry-delay 5 "${{ vars.STAGING_HEALTH_URL }}"
+
+  deploy-production:
+    name: Deploy to production
+    needs: deploy-staging
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy Pages (production)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=REPLACE_ME_PROD
+      - name: Smoke test production
+        run: curl -fsS --retry 3 --retry-delay 5 "${{ vars.PROD_HEALTH_URL }}"

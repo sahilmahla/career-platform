@@ -1,0 +1,52 @@
+# career-platform — Agent Operating Instructions
+
+Follow the central Engineering Playbook at `~/Developer/engineering-playbook/AGENTS.md` and the policies in that repository alongside these project-specific rules.
+
+## Purpose
+<!-- One or two sentences describing what career-platform does and who uses it. -->
+
+## Technology stack
+- Backend: <!-- e.g. Go / Python (uv) / Cloudflare Workers / N/A -->
+- Frontend: <!-- e.g. TypeScript / HTML / N/A -->
+- Database: <!-- e.g. Supabase PostgreSQL / SQLite / N/A -->
+- Infrastructure: <!-- e.g. OpenTofu / Cloudflare Pages / N/A -->
+
+## Before starting any task
+Read when present:
+1. `README.md`
+2. `docs/CURRENT-STATUS.md`
+3. `docs/ARCHITECTURE.md`
+4. `docs/DECISIONS.md`
+5. `TASKS.md`
+6. Relevant skill in `~/Developer/engineering-playbook/skills/<name>/SKILL.md`
+
+Inspect `git status`, current branch, existing tests, and relevant code first.
+
+## Development commands
+<!-- Replace these placeholders with exact verified commands for this repo. -->
+- Setup: `TODO`
+- Run locally: `TODO`
+- Format / lint: `TODO`
+- Unit tests: `TODO`
+- Build: `TODO`
+- Secret scan: `~/Developer/shared/scripts/security-scan.sh`
+
+## Ownership & boundaries
+- Do not edit files outside your assigned task or another agent's worktree.
+- Do not modify `database/migrations/` that have already been applied in staging/production.
+- Do not change public API contracts without updating `docs/API.md` and getting approval.
+
+## Non-negotiable rules
+- Zero paid AI spend: no paid API keys, no paid fallback, no local LLMs.
+- Zero secrets in Git: keep `.env` ignored; update `.env.example` with placeholder names only.
+- Never commit directly to `main`; use a feature branch or isolated Git worktree.
+- Never run destructive database migrations, `tofu apply`, `tofu destroy`, or production deployments without explicit human approval.
+- Never claim a test passed unless you actually ran it.
+
+## Before pausing or finishing
+Update `docs/CURRENT-STATUS.md` (and `TASKS.md` if used) with:
+- Completed work and files changed
+- Current branch / worktree
+- Exact commands run and actual results
+- Known issues / blockers / decisions made
+- Next three useful tasks

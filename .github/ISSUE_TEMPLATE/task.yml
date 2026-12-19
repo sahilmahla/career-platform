@@ -1,0 +1,22 @@
+name: Engineering Task
+description: Scoped technical task, chore, or refactor
+title: "task: "
+labels: ["task"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected Outcome
+    validations:
+      required: true
+  - type: input
+    id: owner_scope
+    attributes:
+      label: File / Component Ownership
+      placeholder: "e.g., apps/api/internal/auth/"
+  - type: textarea
+    id: verify
+    attributes:
+      label: Verification Method
+      value: |
+        - [ ] Exact command(s) to verify:
