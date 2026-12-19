@@ -2,37 +2,35 @@
 
 import {
   AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  Check,
   Download,
+  EyeOff,
   FileText,
-  Sparkles,
   Trash2,
   UploadCloud,
+  X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApplicantStage, RankedCandidate, ShortlistVerdict } from "@/modules/shortlist/engine";
 
-const VERDICT_META: Record<ShortlistVerdict, { label: string; badge: string }> = {
+const VERDICT_META: Record<ShortlistVerdict, { label: string; style: string }> = {
   strong_shortlist: {
-    label: "Strong Shortlist",
-    badge: "bg-teal-50 text-teal-800 ring-teal-200",
+    label: "Shortlist",
+    style: "border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]",
   },
   review: {
-    label: "Worth Review",
-    badge: "bg-amber-50 text-amber-900 ring-amber-200",
+    label: "Review",
+    style: "border-[#fde68a] bg-[#fffbeb] text-[#92400e]",
   },
   hold: {
     label: "Hold",
-    badge: "bg-slate-100 text-slate-600 ring-slate-200",
+    style: "border-[#e2e1dc] bg-[#f2f2ee] text-[#5c5c57]",
   },
 };
 
 const DEMO_ROLE = "Senior Backend Engineer";
 const DEMO_MUST_HAVES = "Go, PostgreSQL";
 const DEMO_JD = `Senior Backend Engineer (Remote)
-We are hiring a backend engineer to design reliable APIs and PostgreSQL data layers.
 Requirements:
 - Production experience with Go and PostgreSQL (migrations, query tuning, indexing)
 - Strong REST API design, authentication, and automated unit/integration testing
@@ -104,37 +102,59 @@ export function EmployerShortlister() {
   const [jobDescription, setJobDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
+  const [blindMode, setBlindMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShortlistResponse | null>(null);
   const [verdictFilter, setVerdictFilter] = useState<"all" | ShortlistVerdict>("all");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [drawerCandidateId, setDrawerCandidateId] = useState<string | null>(null);
+  const [ratings, setRatings] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function addFiles(fileList: FileList | null) {
-    if (!fileList) return;
-    const valid: File[] = [];
-    for (const f of Array.from(fileList)) {
-      const lower = f.name.toLowerCase();
-      if (lower.endsWith(".pdf") || lower.endsWith(".docx") || lower.endsWith(".txt") || lower.endsWith(".md")) {
-        valid.push(f);
+  const visible = (result?.candidates ?? []).filter((c) =>
+    verdictFilter === "all" ? true : c.verdict === verdictFilter,
+  );
+  const drawerCandidate = visible.find((c) => c.id === drawerCandidateId) ?? null;
+
+  // Keyboard navigation (j/k move row, Enter opens evidence drawer, Escape closes)
+  useEffect(() => {
+    if (!result || visible.length === 0) return;
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "j") {
+        setActiveIndex((i) => Math.min(visible.length - 1, i + 1));
+      } else if (e.key === "k") {
+        setActiveIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === "Enter" && visible[activeIndex]) {
+        setDrawerCandidateId(visible[activeIndex]!.id);
+      } else if (e.key === "Escape") {
+        setDrawerCandidateId(null);
       }
     }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [result, visible, activeIndex]);
+
+  function addFiles(list: FileList | null) {
+    if (!list) return;
+    const valid = Array.from(list).filter((f) =>
+      /\.(pdf|docx|txt|md)$/i.test(f.name),
+    );
     setFiles((prev) => {
-      const existing = new Set(prev.map((p) => `${p.name}-${p.size}`));
-      const merged = [...prev];
+      const seen = new Set(prev.map((p) => `${p.name}-${p.size}`));
+      const next = [...prev];
       for (const f of valid) {
-        if (!existing.has(`${f.name}-${f.size}`) && merged.length < 30) {
-          merged.push(f);
-        }
+        if (!seen.has(`${f.name}-${f.size}`) && next.length < 30) next.push(f);
       }
-      return merged;
+      return next;
     });
     setError(null);
   }
 
-  async function runDemoBatch() {
+  async function runDemo() {
     setRoleTitle(DEMO_ROLE);
     setMustHaveSkills(DEMO_MUST_HAVES);
     setJobDescription(DEMO_JD);
@@ -154,13 +174,11 @@ export function EmployerShortlister() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Could not run demo batch.");
+        setError(data?.error?.message ?? "Demo failed.");
         return;
       }
       setResult(data as ShortlistResponse);
-      setExpandedId((data as ShortlistResponse).candidates[0]?.id ?? null);
-    } catch {
-      setError("Network error while running shortlist demo.");
+      setActiveIndex(0);
     } finally {
       setLoading(false);
     }
@@ -170,32 +188,28 @@ export function EmployerShortlister() {
     event.preventDefault();
     setError(null);
     if (files.length === 0) {
-      setError("Upload 1–30 PDF, DOCX, or TXT candidate resumes — or click 'Try 5-candidate demo'.");
+      setError("Drop 1–30 PDF, DOCX, or TXT files — or load the 5-candidate demo.");
       return;
     }
     if (jobDescription.trim().length < 30) {
-      setError("Paste at least 30 characters of the role description.");
+      setError("Paste at least 30 characters of the job description.");
       return;
     }
-
     setLoading(true);
     try {
       const fd = new FormData();
       fd.append("roleTitle", roleTitle || "Open Role");
       fd.append("mustHaveSkills", mustHaveSkills);
       fd.append("jobDescription", jobDescription);
-      for (const file of files) fd.append("files", file);
-
+      for (const f of files) fd.append("files", f);
       const res = await fetch("/api/employer/shortlist", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Could not shortlist resumes.");
+        setError(data?.error?.message ?? "Shortlist failed.");
         return;
       }
       setResult(data as ShortlistResponse);
-      setExpandedId((data as ShortlistResponse).candidates[0]?.id ?? null);
-    } catch {
-      setError("Network error while ranking resumes.");
+      setActiveIndex(0);
     } finally {
       setLoading(false);
     }
@@ -204,10 +218,7 @@ export function EmployerShortlister() {
   function updateStage(id: string, stage: ApplicantStage) {
     setResult((prev) =>
       prev
-        ? {
-            ...prev,
-            candidates: prev.candidates.map((c) => (c.id === id ? { ...c, stage } : c)),
-          }
+        ? { ...prev, candidates: prev.candidates.map((c) => (c.id === id ? { ...c, stage } : c)) }
         : prev,
     );
     void fetch(`/api/employer/applicants/${id}`, {
@@ -220,28 +231,16 @@ export function EmployerShortlister() {
   function exportCsv() {
     if (!result) return;
     const esc = (v: string) => `"${v.replaceAll('"', '""')}"`;
-    const header = [
-      "rank",
-      "name",
-      "email",
-      "phone",
-      "score",
-      "verdict",
-      "stage",
-      "matched_skills",
-      "missing_must_haves",
-      "reason",
-      "hr_notes",
-    ];
+    const header = ["rank", "name", "email", "score", "verdict", "stage", "rating", "matched", "missing_must_haves", "reason", "notes"];
     const rows = result.candidates.map((c, idx) =>
       [
         String(idx + 1),
-        c.fullName,
-        c.email ?? "",
-        c.phone ?? "",
+        blindMode ? `Candidate #${idx + 1}` : c.fullName,
+        blindMode ? "" : (c.email ?? ""),
         String(c.matchScore),
         c.verdict,
         c.stage,
+        String(ratings[c.id] ?? ""),
         c.matchedSkills.join("; "),
         c.missingMustHaves.join("; "),
         c.reason,
@@ -259,80 +258,64 @@ export function EmployerShortlister() {
     URL.revokeObjectURL(url);
   }
 
-  const visibleCandidates = (result?.candidates ?? []).filter((c) =>
-    verdictFilter === "all" ? true : c.verdict === verdictFilter,
-  );
-
   return (
-    <div className="space-y-8">
-      <form onSubmit={handleSubmit} className="card-elevated space-y-5 rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
-            <Sparkles className="h-3.5 w-3.5" />
-            Batch PDF / DOCX Screening (up to 30 resumes per run)
+    <div className="space-y-6">
+      <form onSubmit={handleSubmit} className="panel space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e1dc] pb-3">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+            New Screening Batch · PDF / DOCX / TXT (max 30 files)
           </span>
           <button
             type="button"
-            onClick={() => void runDemoBatch()}
+            onClick={() => void runDemo()}
             disabled={loading}
-            className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-60"
+            className="rounded-md border border-[#163a2e]/30 bg-[#eef3f0] px-3 py-1 text-xs font-medium text-[#163a2e] hover:bg-[#e1ebe5]"
           >
-            Try 5-candidate demo
+            Run 5-candidate demo
           </button>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">Role title</span>
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">Role title</span>
             <input
               value={roleTitle}
               onChange={(e) => setRoleTitle(e.target.value)}
-              placeholder="e.g. Senior Backend Engineer"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600"
+              placeholder="Senior Backend Engineer"
+              className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-sm outline-none focus:border-[#163a2e] focus:bg-white"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-700">
-              Must-have skills (comma-separated — hard gate for Strong Shortlist)
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">
+              Must-have skills (hard gate, comma-separated)
             </span>
             <input
               value={mustHaveSkills}
               onChange={(e) => setMustHaveSkills(e.target.value)}
-              placeholder="e.g. Go, PostgreSQL, Docker"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600"
+              placeholder="Go, PostgreSQL"
+              className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-sm outline-none focus:border-[#163a2e] focus:bg-white"
             />
           </label>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-slate-900">
-              Job description
-            </span>
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">Job description</span>
             <textarea
               required
               minLength={30}
-              rows={8}
+              rows={6}
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
-              placeholder="Paste the role requirements, responsibilities, and nice-to-haves..."
-              className="min-h-[210px] w-full rounded-2xl border border-slate-300 bg-slate-50/40 p-3.5 text-sm outline-none focus:border-teal-600 focus:bg-white focus:ring-4 focus:ring-teal-600/10"
+              placeholder="Paste requirements and responsibilities..."
+              className="min-h-[160px] w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-3 text-[13px] outline-none focus:border-[#163a2e] focus:bg-white"
             />
           </label>
 
           <div className="flex flex-col">
-            <div className="mb-1.5 flex items-center justify-between text-sm font-semibold text-slate-900">
-              <span>Candidate resumes ({files.length}/30)</span>
-              {files.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setFiles([])}
-                  className="text-xs font-medium text-rose-600 hover:underline"
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">
+              Resumes ({files.length}/30)
+            </span>
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -353,10 +336,8 @@ export function EmployerShortlister() {
                   fileInputRef.current?.click();
                 }
               }}
-              className={`flex min-h-[210px] flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
-                dragActive
-                  ? "border-teal-600 bg-teal-50/60"
-                  : "border-slate-300 bg-slate-50/60 hover:border-teal-500"
+              className={`flex min-h-[160px] flex-1 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-5 text-center transition ${
+                dragActive ? "border-[#163a2e] bg-[#eef3f0]" : "border-[#cfcec6] bg-[#fafaf8] hover:border-[#163a2e]"
               }`}
             >
               <input
@@ -370,253 +351,289 @@ export function EmployerShortlister() {
                 }}
                 className="sr-only"
               />
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-teal-700 ring-1 ring-slate-200">
-                <UploadCloud className="h-5 w-5" />
-              </div>
-              <p className="mt-3 text-sm font-semibold text-slate-900">
-                Drop multiple PDF / DOCX resumes here
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Select up to 30 candidate files (max 5 MB each)
-              </p>
+              <UploadCloud className="h-5 w-5 text-[#5c5c57]" />
+              <p className="mt-2 text-xs font-medium text-[#111110]">Drop multiple PDF / DOCX files</p>
+              <p className="mt-0.5 text-[11px] text-[#5c5c57]">Max 5 MB each</p>
             </div>
           </div>
         </div>
 
         {files.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {files.map((f) => (
               <span
                 key={`${f.name}-${f.size}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-800"
+                className="inline-flex items-center gap-1 rounded border border-[#e2e1dc] bg-[#f2f2ee] px-2 py-0.5 text-[11px] text-[#111110]"
               >
-                <FileText className="h-3.5 w-3.5 text-teal-700" />
+                <FileText className="h-3 w-3 text-[#5c5c57]" />
                 {f.name}
                 <button
                   type="button"
-                  onClick={() =>
-                    setFiles((prev) => prev.filter((p) => !(p.name === f.name && p.size === f.size)))
-                  }
-                  className="text-slate-400 hover:text-rose-600"
+                  onClick={() => setFiles((prev) => prev.filter((p) => !(p.name === f.name && p.size === f.size)))}
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Trash2 className="h-3 w-3 text-[#5c5c57] hover:text-[#991b1b]" />
                 </button>
               </span>
             ))}
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-        >
-          {loading ? "Parsing & ranking candidates..." : "Run shortlist screening"}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e1dc] pt-3">
+          <button
+            type="submit"
+            disabled={loading}
+            className="rounded-md bg-[#163a2e] px-5 py-2 text-[13px] font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-60"
+          >
+            {loading ? "Screening..." : "Run shortlist"}
+          </button>
+          <span className="font-mono text-[11px] text-[#5c5c57]">
+            Keys: j/k navigate · Enter opens drawer · Esc closes
+          </span>
+        </div>
       </form>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-md border border-[#fecaca] bg-[#fef2f2] px-3.5 py-2.5 text-xs text-[#991b1b]">
+          <AlertTriangle className="h-3.5 w-3.5" />
           {error}
         </div>
       )}
 
       {result && (
-        <div className="space-y-5">
-          {/* Summary KPIs */}
-          <div className="grid gap-3 sm:grid-cols-4">
-            <div className="card-elevated rounded-2xl p-4">
-              <p className="text-xs font-semibold uppercase text-slate-500">Screened</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-slate-900">
-                {result.totalParsed}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4">
-              <p className="text-xs font-semibold uppercase text-teal-800">Strong Shortlist</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-teal-900">
-                {result.summary.strongShortlist}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-              <p className="text-xs font-semibold uppercase text-amber-800">Worth Review</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-amber-900">
-                {result.summary.review}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-semibold uppercase text-slate-500">Hold</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-slate-700">
-                {result.summary.hold}
-              </p>
-            </div>
-          </div>
-
+        <div className="space-y-4">
+          {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(["all", "strong_shortlist", "review", "hold"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
-                  onClick={() => setVerdictFilter(f)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  onClick={() => {
+                    setVerdictFilter(f);
+                    setActiveIndex(0);
+                  }}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                     verdictFilter === f
-                      ? "bg-slate-900 text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      ? "border-[#111110] bg-[#111110] text-white"
+                      : "border-[#e2e1dc] bg-white text-[#5c5c57] hover:text-[#111110]"
                   }`}
                 >
-                  {f === "all" ? "All candidates" : VERDICT_META[f].label}
+                  {f === "all" ? `All (${result.totalParsed})` : VERDICT_META[f].label}
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export Shortlist CSV
-            </button>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBlindMode((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  blindMode
+                    ? "border-[#163a2e] bg-[#eef3f0] text-[#163a2e]"
+                    : "border-[#e2e1dc] bg-white text-[#5c5c57]"
+                }`}
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                Blind screen {blindMode ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#163a2e] px-3 py-1 text-xs font-medium text-white hover:bg-[#1e4d3e]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
+            </div>
           </div>
 
-          {/* Ranked leaderboard */}
-          <div className="space-y-3">
-            {visibleCandidates.map((c, index) => {
-              const isOpen = expandedId === c.id;
-              const meta = VERDICT_META[c.verdict];
-              return (
-                <div key={c.id} className="card-elevated overflow-hidden rounded-2xl">
-                  <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-                    <div className="flex items-center gap-4">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 font-mono text-sm font-bold text-white">
+          {/* High-Density Data Table */}
+          <div className="overflow-x-auto rounded-[10px] border border-[#e2e1dc] bg-white">
+            <table className="w-full text-left text-[13px]">
+              <thead className="border-b border-[#e2e1dc] bg-[#f2f2ee] font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
+                <tr>
+                  <th className="w-12 px-3 py-2.5">#</th>
+                  <th className="px-3 py-2.5">Candidate</th>
+                  <th className="w-20 px-3 py-2.5">Score</th>
+                  <th className="px-3 py-2.5">Verdict</th>
+                  <th className="hidden px-3 py-2.5 md:table-cell">Missing Must-Haves</th>
+                  <th className="px-3 py-2.5">Stage</th>
+                  <th className="px-3 py-2.5 text-right">Evidence</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e2e1dc]">
+                {visible.map((c, idx) => {
+                  const meta = VERDICT_META[c.verdict];
+                  const isFocused = idx === activeIndex;
+                  return (
+                    <tr
+                      key={c.id}
+                      onClick={() => {
+                        setActiveIndex(idx);
+                        setDrawerCandidateId(c.id);
+                      }}
+                      className={`h-11 cursor-pointer transition ${
+                        isFocused ? "bg-[#eef3f0]/55" : "hover:bg-[#fafaf8]"
+                      }`}
+                    >
+                      <td className="px-3 py-2 font-mono text-xs text-[#5c5c57] tabular-nums">
+                        {idx + 1}
+                      </td>
+                      <td className="px-3 py-2 font-medium text-[#111110]">
+                        {blindMode ? `Candidate #${idx + 1}` : c.fullName}
+                      </td>
+                      <td className="px-3 py-2 font-mono font-semibold text-[#111110] tabular-nums">
                         {c.matchScore}
-                      </span>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs text-slate-400">#{index + 1}</span>
-                          <h3 className="text-base font-bold text-slate-900">{c.fullName}</h3>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${meta.badge}`}
-                          >
-                            {meta.label}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-600">{c.reason}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        value={c.stage}
-                        onChange={(e) => updateStage(c.id, e.target.value as ApplicantStage)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium capitalize"
-                      >
-                        <option value="new">New</option>
-                        <option value="shortlisted">Shortlisted</option>
-                        <option value="interview">Interview</option>
-                        <option value="offer">Offer</option>
-                        <option value="rejected">Rejected</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedId(isOpen ? null : c.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                      >
-                        Evidence
-                        {isOpen ? (
-                          <ChevronUp className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {isOpen && (
-                    <div className="space-y-4 border-t border-slate-100 bg-slate-50/70 p-5 text-sm">
-                      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">
-                        <span>Email: {c.email ?? "Not found"}</span>
-                        <span>Phone: {c.phone ?? "Not found"}</span>
-                        {c.filename && <span>File: {c.filename}</span>}
-                      </div>
-
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div>
-                          <p className="text-xs font-bold uppercase text-teal-800">
-                            Matched skills
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {c.matchedSkills.map((s) => (
-                              <span
-                                key={s}
-                                className="rounded bg-white px-2 py-0.5 text-xs font-medium text-teal-800 ring-1 ring-teal-200"
-                              >
-                                {s}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold uppercase text-rose-800">
-                            Missing must-haves / gaps
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {c.missingMustHaves.map((s) => (
-                              <span
-                                key={`mh-${s}`}
-                                className="rounded bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-rose-200"
-                              >
-                                Must-have: {s}
-                              </span>
-                            ))}
-                            {c.missingSkills.slice(0, 5).map((s) => (
-                              <span
-                                key={`ms-${s}`}
-                                className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-900 ring-1 ring-amber-200"
-                              >
-                                {s}
-                              </span>
-                            ))}
-                            {c.missingMustHaves.length === 0 && c.missingSkills.length === 0 && (
-                              <span className="text-xs text-teal-700">No gaps flagged.</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {c.evidenceSnippets.length > 0 && (
-                        <div>
-                          <p className="text-xs font-bold uppercase text-slate-600">
-                            Verified resume evidence
-                          </p>
-                          <ul className="mt-1.5 space-y-1.5 text-xs text-slate-700">
-                            {c.evidenceSnippets.map((line) => (
-                              <li key={line} className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
-                                <span>{line}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      <label className="block">
-                        <span className="mb-1 block text-xs font-semibold text-slate-700">
-                          Recruiter notes
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-block rounded border px-2 py-0.5 text-[11px] font-medium ${meta.style}`}>
+                          {meta.label}
                         </span>
-                        <input
-                          value={notes[c.id] ?? ""}
-                          onChange={(e) => setNotes((p) => ({ ...p, [c.id]: e.target.value }))}
-                          placeholder="Add interview screen notes (included in CSV export)..."
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                        />
-                      </label>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                      </td>
+                      <td className="hidden px-3 py-2 text-xs text-[#5c5c57] md:table-cell">
+                        {c.missingMustHaves.length > 0 ? (
+                          <span className="text-[#991b1b]">{c.missingMustHaves.join(", ")}</span>
+                        ) : (
+                          <span className="text-[#166534]">All met</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          value={c.stage}
+                          onChange={(e) => updateStage(c.id, e.target.value as ApplicantStage)}
+                          className="rounded border border-[#e2e1dc] bg-white px-2 py-1 text-xs capitalize"
+                        >
+                          <option value="new">New</option>
+                          <option value="shortlisted">Shortlisted</option>
+                          <option value="interview">Interview</option>
+                          <option value="offer">Offer</option>
+                          <option value="rejected">Rejected</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-xs text-[#163a2e]">
+                        Open →
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        </div>
+      )}
+
+      {/* Right-Hand Slide-Over Candidate Evidence Drawer */}
+      {drawerCandidate && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/20" onClick={() => setDrawerCandidateId(null)}>
+          <aside
+            className="flex h-full w-full max-w-lg flex-col border-l border-[#e2e1dc] bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[#e2e1dc] px-6 py-4">
+              <div>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+                  Candidate Evidence Drawer
+                </p>
+                <h2 className="mt-1 font-serif text-2xl text-[#111110]">
+                  {blindMode ? "Candidate (Blind Review)" : drawerCandidate.fullName}
+                </h2>
+                {!blindMode && (
+                  <p className="mt-0.5 font-mono text-xs text-[#5c5c57]">
+                    {drawerCandidate.email ?? "no email"} · {drawerCandidate.phone ?? "no phone"}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerCandidateId(null)}
+                className="rounded-md border border-[#e2e1dc] p-1.5 text-[#5c5c57] hover:text-[#111110]"
+                aria-label="Close drawer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+              <div className="flex items-center justify-between rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-4 py-3">
+                <div>
+                  <span className="font-mono text-3xl font-semibold text-[#111110] tabular-nums">
+                    {drawerCandidate.matchScore}
+                  </span>
+                  <span className="ml-1 font-mono text-xs text-[#5c5c57]">/ 100</span>
+                </div>
+                <span className={`rounded border px-2.5 py-1 text-xs font-medium ${VERDICT_META[drawerCandidate.verdict].style}`}>
+                  {VERDICT_META[drawerCandidate.verdict].label}
+                </span>
+              </div>
+
+              <p className="text-xs leading-relaxed text-[#5c5c57]">{drawerCandidate.reason}</p>
+
+              <div>
+                <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+                  Verbatim Resume Evidence
+                </h3>
+                <ul className="mt-2 space-y-2 text-xs text-[#111110]">
+                  {drawerCandidate.evidenceSnippets.map((line) => (
+                    <li key={line} className="flex items-start gap-2 rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-2.5">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#166534]" />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                  {drawerCandidate.evidenceSnippets.length === 0 && (
+                    <li className="text-[#5c5c57]">No matching evidence lines extracted.</li>
+                  )}
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-md border border-[#e2e1dc] p-3">
+                  <p className="font-mono text-[10px] font-semibold uppercase text-[#166534]">Matched</p>
+                  <p className="mt-1 text-[#111110]">{drawerCandidate.matchedSkills.join(", ") || "—"}</p>
+                </div>
+                <div className="rounded-md border border-[#e2e1dc] p-3">
+                  <p className="font-mono text-[10px] font-semibold uppercase text-[#991b1b]">Missing</p>
+                  <p className="mt-1 text-[#111110]">
+                    {[...drawerCandidate.missingMustHaves, ...drawerCandidate.missingSkills].slice(0, 8).join(", ") || "None"}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+                  Structured Scorecard (1–5)
+                </h3>
+                <div className="mt-2 flex gap-1.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRatings((p) => ({ ...p, [drawerCandidate.id]: star }))}
+                      className={`h-8 w-8 rounded border font-mono text-xs font-semibold ${
+                        (ratings[drawerCandidate.id] ?? 0) >= star
+                          ? "border-[#163a2e] bg-[#163a2e] text-white"
+                          : "border-[#e2e1dc] bg-white text-[#5c5c57]"
+                      }`}
+                    >
+                      {star}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="block">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+                  Recruiter Notes (exported to CSV)
+                </span>
+                <textarea
+                  rows={3}
+                  value={notes[drawerCandidate.id] ?? ""}
+                  onChange={(e) => setNotes((p) => ({ ...p, [drawerCandidate.id]: e.target.value }))}
+                  placeholder="Record screen notes or next steps..."
+                  className="mt-1.5 w-full rounded-md border border-[#e2e1dc] p-2.5 text-xs outline-none focus:border-[#163a2e]"
+                />
+              </label>
+            </div>
+          </aside>
         </div>
       )}
     </div>

@@ -1,73 +1,97 @@
 "use client";
 
-import { CheckCircle2, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { RegionSwitcher } from "@/components/RegionProvider";
 import { brand } from "@/config/brand";
 
-const LINKS = [
+const CANDIDATE_LINKS = [
   { href: "/jobs", label: "Jobs" },
   { href: "/resume", label: "Resume" },
   { href: "/tailor", label: "Tailor" },
   { href: "/interview", label: "Interview" },
-  { href: "/roadmap", label: "Roadmap" },
-  { href: "/for-employers", label: "For Employers" },
+  { href: "/roadmap", label: "Roadmaps" },
+  { href: "/tracker", label: "Tracker" },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const inEmployer = pathname.startsWith("/employer") || pathname.startsWith("/for-employers");
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md print:hidden">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400 shadow-sm">
-            <CheckCircle2 className="h-4 w-4" strokeWidth={2.5} />
-          </span>
-          <span className="text-base font-bold tracking-tight text-slate-900">{brand.name}</span>
-        </Link>
+    <header className="sticky top-0 z-40 border-b border-[#e2e1dc] bg-[#fafaf8]/95 backdrop-blur-sm print:hidden">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-5">
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-[#111110]">
+            <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#163a2e]" aria-hidden="true" />
+            <span>{brand.name}</span>
+          </Link>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-          {LINKS.map((link) => {
-            const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  active
-                    ? "bg-teal-50 text-teal-800"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
-        </nav>
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+            {CANDIDATE_LINKS.map((link) => {
+              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`rounded-md px-2.5 py-1.5 text-[13px] font-medium transition ${
+                    active
+                      ? "bg-[#f2f2ee] text-[#111110]"
+                      : "text-[#5c5c57] hover:bg-[#f2f2ee]/70 hover:text-[#111110]"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+            <span className="mx-1.5 h-4 w-px bg-[#e2e1dc]" aria-hidden="true" />
+            <Link
+              href="/for-employers"
+              className={`rounded-md px-2.5 py-1.5 text-[13px] font-medium transition ${
+                inEmployer
+                  ? "bg-[#eef3f0] text-[#163a2e]"
+                  : "text-[#163a2e] hover:bg-[#eef3f0]"
+              }`}
+            >
+              Employers / HR
+            </Link>
+            <Link
+              href="/pricing"
+              className={`rounded-md px-2.5 py-1.5 text-[13px] font-medium transition ${
+                pathname === "/pricing"
+                  ? "bg-[#f2f2ee] text-[#111110]"
+                  : "text-[#5c5c57] hover:bg-[#f2f2ee]/70 hover:text-[#111110]"
+              }`}
+            >
+              Pricing
+            </Link>
+          </nav>
+        </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
+          <RegionSwitcher compact />
           <Link
             href="/settings"
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-[#5c5c57] hover:text-[#111110]"
           >
-            Account
+            Sign in
           </Link>
           <Link
-            href="/#checker"
-            className="rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+            href={inEmployer ? "/employer/shortlist" : "/#checker"}
+            className="rounded-md bg-[#163a2e] px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-[#1e4d3e]"
           >
-            Check resume
+            {inEmployer ? "Shortlist CVs" : "Check resume"}
           </Link>
         </div>
 
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 md:hidden"
-          aria-label="Toggle menu"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#e2e1dc] bg-white text-[#111110] lg:hidden"
+          aria-label="Toggle navigation"
           aria-expanded={open}
         >
           {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -75,32 +99,50 @@ export function Navbar() {
       </div>
 
       {open && (
-        <div className="border-t border-slate-200 bg-white px-5 py-3 md:hidden">
+        <div className="border-t border-[#e2e1dc] bg-white px-5 py-4 lg:hidden">
           <div className="flex flex-col gap-1">
-            {LINKS.map((link) => (
+            {CANDIDATE_LINKS.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="rounded-md px-3 py-2 text-sm font-medium text-[#111110] hover:bg-[#f2f2ee]"
               >
                 {link.label}
               </Link>
             ))}
+            <div className="my-2 h-px bg-[#e2e1dc]" />
             <Link
-              href="/settings"
+              href="/for-employers"
               onClick={() => setOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className="rounded-md px-3 py-2 text-sm font-semibold text-[#163a2e] hover:bg-[#eef3f0]"
             >
-              Account
+              Employers / HR
             </Link>
             <Link
-              href="/#checker"
+              href="/employer/shortlist"
               onClick={() => setOpen(false)}
-              className="mt-2 rounded-lg bg-teal-700 px-3.5 py-2.5 text-center text-sm font-semibold text-white"
+              className="rounded-md px-3 py-2 text-sm font-medium text-[#5c5c57] hover:bg-[#f2f2ee]"
             >
-              Check resume (PDF / DOCX)
+              Bulk Resume Shortlister
             </Link>
+            <Link
+              href="/pricing"
+              onClick={() => setOpen(false)}
+              className="rounded-md px-3 py-2 text-sm font-medium text-[#5c5c57] hover:bg-[#f2f2ee]"
+            >
+              Pricing
+            </Link>
+            <div className="mt-3 flex items-center justify-between border-t border-[#e2e1dc] pt-3">
+              <RegionSwitcher />
+              <Link
+                href="/settings"
+                onClick={() => setOpen(false)}
+                className="rounded-md bg-[#163a2e] px-4 py-1.5 text-sm font-medium text-white"
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
         </div>
       )}

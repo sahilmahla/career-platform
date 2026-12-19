@@ -39,6 +39,7 @@ export function JobsBoard() {
   const [q, setQ] = useState("");
   const [workMode, setWorkMode] = useState("");
   const [source, setSource] = useState("");
+  const [applyTab, setApplyTab] = useState<"all" | "direct" | "external">("all");
   const [resumeText, setResumeText] = useState("");
   const [resumeLabel, setResumeLabel] = useState<string | null>(null);
   const [sortByMatch, setSortByMatch] = useState(true);
@@ -113,15 +114,17 @@ export function JobsBoard() {
   }
 
   const enriched = useMemo(() => {
-    const withScores = jobs.map((job) => ({
-      job,
-      match: resumeText.trim().length >= 30 ? computeClientMatch(resumeText, job) : null,
-    }));
+    const withScores = jobs
+      .filter((job) => (applyTab === "all" ? true : (job.applyMode ?? "external") === applyTab))
+      .map((job) => ({
+        job,
+        match: resumeText.trim().length >= 30 ? computeClientMatch(resumeText, job) : null,
+      }));
     if (sortByMatch && resumeText.trim().length >= 30) {
       withScores.sort((a, b) => (b.match?.pct ?? -1) - (a.match?.pct ?? -1));
     }
     return withScores;
-  }, [jobs, resumeText, sortByMatch]);
+  }, [jobs, resumeText, sortByMatch, applyTab]);
 
   function sendToTailor(job: JobItem) {
     try {
@@ -233,14 +236,25 @@ export function JobsBoard() {
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5c5c57]">
+        <div className="inline-flex rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
+          {(["all", "direct", "external"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setApplyTab(tab)}
+              className={`rounded-[4px] px-2.5 py-1 transition ${
+                applyTab === tab ? "bg-white text-[#111110]" : "text-[#5c5c57]"
+              }`}
+            >
+              {tab === "all" ? "All jobs" : tab === "direct" ? "Direct Apply Only" : "Partner Feeds"}
+            </button>
+          ))}
+        </div>
         <span>
-          {loading ? "Loading listings..." : `${enriched.length} active listings`}
-          {mode === "live" && " · Live compliant public feeds"}
+          {loading ? "Loading..." : `${enriched.length} listings`}
+          {mode === "live" && " · Partner feeds"}
         </span>
-        <Link href="/tailor" className="font-semibold text-teal-700 hover:underline">
-          Paste any external job link in Tailor →
-        </Link>
       </div>
 
       {error && (
