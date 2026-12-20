@@ -12,7 +12,7 @@ const CANDIDATE_LINKS = [
   { href: "/resume", label: "Resume" },
   { href: "/tailor", label: "Tailor" },
   { href: "/interview", label: "Interview" },
-  { href: "/skillmap", label: "SkillMap" },
+  { href: "/coach", label: "Coach" },
   { href: "/tracker", label: "Tracker" },
 ];
 
