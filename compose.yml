@@ -7,6 +7,7 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: "no"
+    mem_limit: 512m
     environment:
       POSTGRES_DB: career_platform
       POSTGRES_USER: app
@@ -23,6 +24,8 @@ services:
 
   api:
     profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 256m
     build:
       context: .
       dockerfile: Dockerfile.api
@@ -32,19 +35,26 @@ services:
       ALLOWED_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
     ports:
       - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     depends_on:
       postgres:
         condition: service_healthy
 
   worker:
     profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 256m
     build:
       context: .
       dockerfile: Dockerfile.api
     command: ["--mode=worker"]
     environment:
       DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-changeme-local-only}@postgres:5432/career_platform?sslmode=disable
-      WORKER_CONCURRENCY: "4"
+      WORKER_CONCURRENCY: "2"
     depends_on:
       postgres:
         condition: service_healthy

@@ -39,6 +39,7 @@ Press **`Cmd+K` / `Ctrl+K`** anywhere in the app to jump across routes.
 - `/ats-checker/[role]` — 14 role-specific static SEO guides with JSON-LD
 
 **Employer / HR (B2B) & Ops**
+- **`/employer`** & **`/employer/onboarding`** — Hiring Dashboard (KPIs, score spread, checklist) & Workspace Setup (DNS TXT, presets, RBAC matrix, retention)
 - `/for-employers` & `/resume-screening/[role]` — Employer overview + 14 B2B recruiter rubric SEO guides
 - `/employer/shortlist` — Bulk PDF/DOCX screening, blind mode, `j`/`k`/`Enter` keyboard nav, Evidence Drawer, print report, CSV export
 - `/employer/post-job` — Direct-apply posting form with knockout screening questions & live card preview
@@ -50,8 +51,7 @@ Press **`Cmd+K` / `Ctrl+K`** anywhere in the app to jump across routes.
 ## Verification
 
 ```bash
-go -C services/api vet ./... && go -C services/api test -race ./... && go -C services/api build ./...
-cd apps/web && npm run check
+bash scripts/verify-all.sh
 ```
 
 ## Documentation
@@ -61,4 +61,4 @@ cd apps/web && npm run check
 - **[Master Execution Plan (TASKS.md)](TASKS.md)** — tracked checklist across Phases 0–9 & F1–F5
 - [Current Status](docs/CURRENT-STATUS.md) · [Runbook](docs/RUNBOOK.md) · [B2B Strategy](docs/B2B-STRATEGY.md)
 - [Business Analysis](docs/BUSINESS-ANALYSIS.md) · [Database Schema](docs/DATABASE-SCHEMA.md) · [Security](docs/SECURITY.md)
-- [OpenAPI v0.3.0](services/api/openapi.yaml)
+- [OpenAPI v0.4.0](services/api/openapi.yaml)

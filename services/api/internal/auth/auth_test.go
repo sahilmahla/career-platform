@@ -42,3 +42,18 @@ func TestRateLimiter(t *testing.T) {
 		t.Fatal("different key should be allowed")
 	}
 }
+
+func TestRateLimiterEvictsExpiredBuckets(t *testing.T) {
+	rl := NewRateLimiter(1, 5*time.Millisecond)
+	rl.maxBuckets = 2
+	if !rl.Allow("a") || !rl.Allow("b") {
+		t.Fatal("expected first two keys allowed")
+	}
+	if rl.Allow("c") {
+		t.Fatal("expected third key rejected while buckets full")
+	}
+	time.Sleep(10 * time.Millisecond)
+	if !rl.Allow("c") {
+		t.Fatal("expected expired buckets to be evicted so new key succeeds")
+	}
+}

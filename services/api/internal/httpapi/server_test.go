@@ -33,7 +33,9 @@ func TestProtectedRoutesRejectWithoutDatabase(t *testing.T) {
 		{http.MethodGet, "/v1/auth/me"},
 		{http.MethodGet, "/v1/companies"},
 		{http.MethodPost, "/v1/companies"},
+		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/overview"},
 		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/jobs"},
+		{http.MethodPatch, "/v1/companies/11111111-1111-1111-1111-111111111111/jobs/22222222-2222-2222-2222-222222222222"},
 		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/applicants"},
 	}
 
@@ -61,6 +63,9 @@ func TestSecurityHeadersAndPricing(t *testing.T) {
 	}
 	if rec.Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatalf("missing X-Frame-Options DENY")
+	}
+	if rec.Header().Get("Cache-Control") != "public, max-age=300" {
+		t.Fatalf("expected Cache-Control public, max-age=300, got %q", rec.Header().Get("Cache-Control"))
 	}
 
 	var body struct {
@@ -122,5 +127,34 @@ func TestRBACHierarchyForTenantIsolation(t *testing.T) {
 		if got := auth.RoleAllows(tc.memberRole, tc.requiredRole); got != tc.want {
 			t.Fatalf("RoleAllows(%q, %q) = %v, want %v", tc.memberRole, tc.requiredRole, got, tc.want)
 		}
+	}
+}
+
+func TestShortlistCapsSyncBatchSize(t *testing.T) {
+	srv := newTestServer()
+	candidates := make([]map[string]string, 101)
+	for i := range candidates {
+		candidates[i] = map[string]string{"fullName": "Cand", "resumeText": "Go PostgreSQL experience across 3 years building APIs."}
+	}
+	raw, _ := json.Marshal(map[string]any{
+		"jobDescription": "Hiring a Backend Engineer skilled in Go, PostgreSQL, Docker, and Kubernetes.",
+		"candidates":     candidates,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/v1/employer/shortlist", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for >100 candidates, got %d", rec.Code)
+	}
+}
+
+func TestPublicCompanyStatelessMode(t *testing.T) {
+	srv := newTestServer()
+	req := httptest.NewRequest(http.MethodGet, "/v1/companies/acme-corp/public", nil)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 in stateless mode, got %d", rec.Code)
 	}
 }

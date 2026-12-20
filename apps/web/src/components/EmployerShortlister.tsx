@@ -127,6 +127,28 @@ export function EmployerShortlister() {
     });
   const drawerCandidate = visible.find((c) => c.id === drawerCandidateId) ?? null;
 
+  // Detect duplicate email or identical full name within the same batch.
+  const duplicateIds = new Set<string>();
+  const seenKeys = new Map<string, string>();
+  for (const c of result?.candidates ?? []) {
+    const key = (c.email?.trim().toLowerCase() || c.fullName.trim().toLowerCase());
+    if (!key || key === "candidate") continue;
+    const prevId = seenKeys.get(key);
+    if (prevId) {
+      duplicateIds.add(prevId);
+      duplicateIds.add(c.id);
+    } else {
+      seenKeys.set(key, c.id);
+    }
+  }
+  const allCands = result?.candidates ?? [];
+  const scoreBuckets = [
+    { label: "80–100", count: allCands.filter((c) => c.matchScore >= 80).length, cls: "bg-[#163a2e]" },
+    { label: "60–79", count: allCands.filter((c) => c.matchScore >= 60 && c.matchScore < 80).length, cls: "bg-[#5f8273]" },
+    { label: "40–59", count: allCands.filter((c) => c.matchScore >= 40 && c.matchScore < 60).length, cls: "bg-amber-600" },
+    { label: "0–39", count: allCands.filter((c) => c.matchScore < 40).length, cls: "bg-[#cfcec6]" },
+  ];
+
   // Keyboard navigation (j/k move row, Enter opens evidence drawer, Escape closes)
   useEffect(() => {
     if (!result || visible.length === 0) return;
@@ -556,6 +578,24 @@ export function EmployerShortlister() {
             <p className="text-xs font-medium text-[#163a2e] print:hidden">{inboxNotice}</p>
           )}
 
+          {/* Compact Score Distribution & Duplicate Check Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e2e1dc] bg-white px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] text-[#5c5c57] tabular-nums">
+              <span className="uppercase tracking-wider text-[#111110]">Score spread</span>
+              {scoreBuckets.map((b) => (
+                <span key={b.label} className="inline-flex items-center gap-1.5">
+                  <span className={`h-2 w-2 rounded-full ${b.cls}`} />
+                  {b.label}: <strong className="text-[#111110]">{b.count}</strong>
+                </span>
+              ))}
+            </div>
+            {duplicateIds.size > 0 && (
+              <span className="rounded border border-amber-600/30 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
+                {duplicateIds.size} possible duplicate{duplicateIds.size === 1 ? "" : "s"} in batch
+              </span>
+            )}
+          </div>
+
           {/* High-Density Data Table */}
           <div className="overflow-x-auto rounded-[10px] border border-[#e2e1dc] bg-white">
             <table className="w-full text-left text-[13px]">
@@ -590,11 +630,16 @@ export function EmployerShortlister() {
                       </td>
                       <td className="px-3 py-2 font-medium text-[#111110]">
                         <div>{blindMode ? `Candidate #${idx + 1}` : c.fullName}</div>
-                        {c.claimedNotProven && c.claimedNotProven.length > 0 && (
-                          <span className="font-mono text-[10px] text-[#92400e]">
-                            {c.claimedNotProven.length} unproven skill{c.claimedNotProven.length === 1 ? "" : "s"}
-                          </span>
-                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {c.claimedNotProven && c.claimedNotProven.length > 0 && (
+                            <span className="font-mono text-[10px] text-[#92400e]">
+                              {c.claimedNotProven.length} unproven skill{c.claimedNotProven.length === 1 ? "" : "s"}
+                            </span>
+                          )}
+                          {duplicateIds.has(c.id) && (
+                            <span className="font-mono text-[10px] text-amber-900">· possible duplicate</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-3 py-2 font-mono font-semibold text-[#111110] tabular-nums">
                         {c.matchScore}

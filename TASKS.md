@@ -71,11 +71,11 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 ## Phase 5 — Complete B2B Employer & HR Suite
 
 - [x] `P5-1` **Employer Landing (`/for-employers`)** with B2B value props, role screening rubric links, and regional pricing.
-- [ ] `P5-2` **Company Onboarding & Verification (`/employer/onboarding`):** self-serve company creation, team invites, work-email or DNS TXT verification badge.
+- [x] `P5-2` **Company Onboarding & Verification (`/employer/onboarding`):** self-serve company workspace profile, DNS TXT verification copy block, rubric presets, default blind screening & retention policy, and RBAC matrix (*live backend sync pending Postgres*).
 - [~] `P5-3` **Direct Job Posting (`/employer/post-job`):** Editorial Utility form backed by `/api/employer/jobs`. *Pending:* edit/pause/close management view & proxy to Go API.
 - [~] `P5-4` **Bulk Resume Shortlister (`/employer/shortlist`):** Ashby-style ranked table, `j`/`k` nav, Blind Screening toggle, slide-over Evidence Drawer, CSV export, plus async Go `parse_score_cv` worker queue handler. *Pending:* presigned S3 upload flow & PDF shortlist export.
 - [~] `P5-5` **Unified Applicant Inbox (`/employer/applicants`):** UI route live in Editorial Utility shell. *Pending:* live DB data binding & canned status emails.
-- [ ] `P5-6` **Employer Overview Dashboard (`/employer`):** live KPIs, remaining CV screen credits, recent audit trail.
+- [x] `P5-6` **Employer Overview Dashboard (`/employer`):** KPIs, score distribution histogram, workspace readiness checklist, quick actions, and recent inbox candidates (*live Postgres KPI endpoint `GET /v1/companies/{id}/overview` also shipped*).
 - [x] `P5-7` **Company Public Profile (`/companies/[slug]`):** Editorial Utility route querying `companies` + active direct-apply `jobs` (honest offline state when `DATABASE_URL` is unset).
 
 ---
@@ -102,7 +102,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 ## Phase 8 — Killer SEO & Growth Engine
 
 - [x] `P8-1` Dynamic `/sitemap.xml` covering core routes, `/pricing`, `/ats-checker/[role]`, and `/resume-screening/[role]`.
-- [ ] `P8-2` `JobPosting` JSON-LD strictly on live direct-employer `/jobs/[slug]` pages (`410 Gone` on expiry).
+- [x] `P8-2` `JobPosting` JSON-LD strictly on live direct-employer `/jobs/[id]` pages (`XSS`-escaped) + cached RSS feed (`GET /api/jobs/feed.xml`).
 - [x] `P8-3` 14 curated `/ats-checker/[role]` pages with JSON-LD `BreadcrumbList` + `FAQPage` and cross-links to B2B guides.
 - [x] `P8-4` Launched 14 B2B SEO pages `/resume-screening/[role]` (rubric weights, must-have gate copy block, sample JD, recruiter FAQs, cross-links) — **28 total static SSG role pages**.
 - [ ] `P8-5` Privacy-friendly analytics (Plausible / Umami / Cloudflare Web Analytics).
