@@ -46,7 +46,7 @@ export function getEnabledSources(): JobSource[] {
   return sources;
 }
 
-export async function fetchFromEnabledSources(limitPerSource = 10_000): Promise<{
+export async function fetchFromEnabledSources(limitPerSource = 20_000): Promise<{
   jobs: ReturnType<typeof deduplicateJobs>;
   sources: Array<{ source: string; count: number; error?: string }>;
 }> {

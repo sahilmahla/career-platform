@@ -410,7 +410,7 @@ export function JobsBoard() {
     { label: "US", c: "US", s: "country" as const },
     { label: "UK", c: "UK", s: "country" as const },
     { label: "Europe", c: "EU", s: "country" as const },
-    { label: "Global", c: "GLOBAL", s: "global" as const },
+    { label: "Global (all)", c: "GLOBAL", s: "global" as const },
   ];
 
   const activeFilterCount = [source, postedDays, applyTab !== "all" ? "1" : ""].filter(Boolean).length;
@@ -582,8 +582,26 @@ export function JobsBoard() {
 
             <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
               <span className="font-mono tabular-nums">
-                {loading ? "Loading…" : `${totalMatched.toLocaleString()} matching`}
+                {loading
+                  ? "Loading…"
+                  : scope !== "global" && totalAvailable > totalMatched
+                    ? `${totalMatched.toLocaleString()} in view of ${totalAvailable.toLocaleString()} total`
+                    : `${totalMatched.toLocaleString()} matching`}
               </span>
+              {!loading && scope !== "global" && totalAvailable > totalMatched && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCountry("GLOBAL");
+                    setScope("global");
+                    setLanguage("all");
+                    savePrefs({ scope: "global", country: "GLOBAL", language: "all" });
+                  }}
+                  className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                >
+                  View all {totalAvailable.toLocaleString()}
+                </button>
+              )}
               <select
                 aria-label="Sort results"
                 value={sortBy}
