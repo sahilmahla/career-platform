@@ -109,6 +109,7 @@ export function EmployerShortlister() {
   const [verdictFilter, setVerdictFilter] = useState<"all" | ShortlistVerdict>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [inboxNotice, setInboxNotice] = useState<string | null>(null);
+  const [attested, setAttested] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [drawerCandidateId, setDrawerCandidateId] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, number>>({});
@@ -203,6 +204,10 @@ export function EmployerShortlister() {
       setError("Paste at least 30 characters of the job description.");
       return;
     }
+    if (!attested) {
+      setError("Confirm the lawful hiring-purpose attestation before uploading candidate resumes.");
+      return;
+    }
     setLoading(true);
     try {
       const fd = new FormData();
@@ -264,6 +269,28 @@ export function EmployerShortlister() {
     a.download = `shortlist-${result.roleTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function copyClientBrief() {
+    if (!result) return;
+    const shortlisted = result.candidates.slice(0, 10);
+    const lines = [
+      `# Shortlist Decision Brief — ${result.roleTitle}`,
+      `Total Screened: ${result.totalParsed} | Strong Shortlist: ${result.summary.strongShortlist} | Review: ${result.summary.review}`,
+      blindMode ? "Mode: Blind Review (identities masked)" : "Mode: Full Profiles",
+      "",
+      ...shortlisted.map((c, idx) => {
+        const name = blindMode ? `Candidate #${idx + 1}` : c.fullName;
+        const flag = c.claimedNotProven?.length ? ` | Claim-vs-Proof gap: ${c.claimedNotProven.join(", ")}` : "";
+        return `${idx + 1}. **${name}** — ${c.matchScore}/100 (${VERDICT_META[c.verdict].label})${flag}\n   - ${c.reason}${c.evidenceSnippets[0] ? `\n   - Evidence: "${c.evidenceSnippets[0]}"` : ""}`;
+      }),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setInboxNotice("Copied client-ready Markdown decision brief.");
+    } catch {
+      setInboxNotice("Clipboard permission denied.");
+    }
   }
 
   function saveBatchToInbox() {
@@ -416,6 +443,19 @@ export function EmployerShortlister() {
           </div>
         )}
 
+        <label className="flex items-start gap-2 text-[11px] text-[#5c5c57]">
+          <input
+            type="checkbox"
+            checked={attested}
+            onChange={(e) => setAttested(e.target.checked)}
+            className="mt-0.5 accent-[#163a2e]"
+          />
+          <span>
+            I confirm these resumes are processed lawfully for hiring evaluation with human review
+            (no automated final rejection).
+          </span>
+        </label>
+
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e1dc] pt-3">
           <button
             type="submit"
@@ -482,6 +522,13 @@ export function EmployerShortlister() {
               </button>
               <button
                 type="button"
+                onClick={() => void copyClientBrief()}
+                className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+              >
+                Copy Client Brief
+              </button>
+              <button
+                type="button"
                 onClick={saveBatchToInbox}
                 className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
               >
@@ -542,7 +589,12 @@ export function EmployerShortlister() {
                         {idx + 1}
                       </td>
                       <td className="px-3 py-2 font-medium text-[#111110]">
-                        {blindMode ? `Candidate #${idx + 1}` : c.fullName}
+                        <div>{blindMode ? `Candidate #${idx + 1}` : c.fullName}</div>
+                        {c.claimedNotProven && c.claimedNotProven.length > 0 && (
+                          <span className="font-mono text-[10px] text-[#92400e]">
+                            {c.claimedNotProven.length} unproven skill{c.claimedNotProven.length === 1 ? "" : "s"}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 font-mono font-semibold text-[#111110] tabular-nums">
                         {c.matchScore}
@@ -659,6 +711,15 @@ export function EmployerShortlister() {
                   </p>
                 </div>
               </div>
+
+              {drawerCandidate.claimedNotProven && drawerCandidate.claimedNotProven.length > 0 && (
+                <div className="rounded-md border border-[#fde68a] bg-[#fffbeb] p-3 text-xs text-[#92400e]">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider">
+                    Integrity Signal · Listed in Skills without Experience proof
+                  </p>
+                  <p className="mt-1">{drawerCandidate.claimedNotProven.join(", ")}</p>
+                </div>
+              )}
 
               <div>
                 <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5c5c57]">

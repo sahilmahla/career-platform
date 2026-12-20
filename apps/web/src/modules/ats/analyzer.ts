@@ -93,6 +93,31 @@ const KNOWN_MULTI_WORD_SKILLS = [
   "row level security",
   "a/b testing",
   "power bi",
+  "design systems",
+  "user research",
+  "usability testing",
+  "incident response",
+  "demand generation",
+  "content strategy",
+  "b2b sales",
+  "pipeline management",
+  "financial modeling",
+  "talent acquisition",
+  "soc 2",
+  "iso 27001",
+];
+
+const CLICHE_PHRASES = [
+  "team player",
+  "hardworking",
+  "hard worker",
+  "synergy",
+  "self-starter",
+  "detail-oriented",
+  "go-getter",
+  "passionate about",
+  "think outside the box",
+  "results-driven",
 ];
 
 const SKILL_ALIASES: Record<string, string> = {
@@ -390,6 +415,10 @@ export function runAtsAuditV2(resumeText: string, jobDescription = ""): AtsAudit
   }
   if (weakBullets.length > 0) {
     suggestions.push("Replace passive openings ('Responsible for...', 'Worked on...') with strong action verbs.");
+  }
+  const foundCliches = CLICHE_PHRASES.filter((c) => normalizedResume.includes(c));
+  if (foundCliches.length > 0) {
+    suggestions.push(`Replace generic clichés with concrete proof: ${foundCliches.join(", ")}.`);
   }
   if (missingSections.length > 0) {
     suggestions.push(`Add standard headings for: ${missingSections.join(", ")}.`);

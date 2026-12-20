@@ -56,7 +56,7 @@ cd apps/web && npm run check
 
 ## Documentation
 
-- **[10-Iteration Audit Log](docs/ITERATION-LOG.md)** — concrete gaps found & shipped across iterations 1–10
+- **[20-Iteration Audit Log](docs/ITERATION-LOG.md)** — concrete gaps found & shipped across iterations 1–20
 - **[Software Architecture Document (SAD)](docs/SAD.md)** — master blueprint
 - **[Master Execution Plan (TASKS.md)](TASKS.md)** — tracked checklist across Phases 0–9 & F1–F5
 - [Current Status](docs/CURRENT-STATUS.md) · [Runbook](docs/RUNBOOK.md) · [B2B Strategy](docs/B2B-STRATEGY.md)

@@ -79,8 +79,53 @@ export function AccountPanel() {
     }
   }
 
+  function exportWorkspaceBundle() {
+    const keys = [
+      "cp_resume_studio_v3_versions",
+      "cp_resume_draft",
+      "cp_local_applications",
+      "cp_interview_story_bank",
+      "cp_interview_readiness",
+      "cp_roadmap_done",
+      "cp_roadmap_notes",
+      "cp_employer_inbox",
+    ];
+    const data: Record<string, unknown> = { exportedAt: new Date().toISOString() };
+    for (const k of keys) {
+      try {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          try { data[k] = JSON.parse(raw); } catch { data[k] = raw; }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `prooffit-workspace-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setMessage("Exported portable JSON backup of your browser workspace.");
+  }
+
   return (
     <div className="max-w-lg space-y-5">
+      <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <p className="text-[13px] font-semibold text-[#111110]">Data portability (GDPR / DPDP)</p>
+          <p className="text-xs text-[#5c5c57]">Download all local resumes, tracker items, stories, and notes.</p>
+        </div>
+        <button
+          type="button"
+          onClick={exportWorkspaceBundle}
+          className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+        >
+          Export JSON
+        </button>
+      </div>
       {dbConfigured === false && (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-950">
           PostgreSQL is not connected yet (<code className="font-mono text-xs">DATABASE_URL</code> unset).

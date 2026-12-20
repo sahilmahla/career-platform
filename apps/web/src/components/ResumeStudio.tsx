@@ -231,6 +231,8 @@ export function ResumeStudio() {
   const previewWrapRef = useRef<HTMLDivElement>(null);
   const [sheetHeight, setSheetHeight] = useState<number>(PAGE_DIMS.letter.heightPx);
 
+  const [past, setPast] = useState<ResumeDocumentModel[][]>([]);
+  const [future, setFuture] = useState<ResumeDocumentModel[][]>([]);
   const [uploading, setUploading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -267,10 +269,10 @@ export function ResumeStudio() {
     const updateFit = () => {
       const el = previewWrapRef.current;
       if (!el) return;
-      const available = el.clientWidth - 40;
+      const available = el.clientWidth - 24;
       const target = PAGE_DIMS[pageSize].widthPx;
-      if (available > 240 && available < target) {
-        setZoom(Math.max(0.45, Math.min(0.95, Math.floor((available / target) * 100) / 100)));
+      if (available > 180 && available < target) {
+        setZoom(Math.max(0.36, Math.min(0.95, Math.floor((available / target) * 100) / 100)));
       } else if (available >= target) {
         setZoom(0.86);
       }
@@ -320,8 +322,42 @@ export function ResumeStudio() {
   }
 
   function updateCurrent(updater: (prev: ResumeDocumentModel) => ResumeDocumentModel) {
+    setPast((p) => [...p.slice(-24), versions]);
+    setFuture([]);
     const next = versions.map((v) => (v.id === resume.id ? updater(v) : v));
     persistVersions(next, resume.id);
+  }
+
+  function undo() {
+    if (past.length === 0) return;
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    setPast((p) => p.slice(0, -1));
+    setFuture((f) => [versions, ...f.slice(0, 24)]);
+    persistVersions(prev, activeId);
+  }
+
+  function redo() {
+    if (future.length === 0) return;
+    const next = future[0];
+    if (!next) return;
+    setFuture((f) => f.slice(1));
+    setPast((p) => [...p.slice(-24), versions]);
+    persistVersions(next, activeId);
+  }
+
+  function moveRole(index: number, dir: -1 | 1) {
+    const target = index + dir;
+    if (target < 0 || target >= resume.experience.length) return;
+    updateCurrent((p) => {
+      const copy = [...p.experience];
+      const a = copy[index];
+      const b = copy[target];
+      if (!a || !b) return p;
+      copy[index] = b;
+      copy[target] = a;
+      return { ...p, experience: copy };
+    });
   }
 
   function duplicateVersion() {
@@ -774,6 +810,12 @@ export function ResumeStudio() {
               <option key={v.id} value={v.id}>{v.versionName}</option>
             ))}
           </select>
+          <button type="button" onClick={undo} disabled={past.length === 0} className="rounded-md border border-[#e2e1dc] bg-white px-2 py-1 text-xs text-[#111110] disabled:opacity-40" title="Undo">
+            ↶
+          </button>
+          <button type="button" onClick={redo} disabled={future.length === 0} className="rounded-md border border-[#e2e1dc] bg-white px-2 py-1 text-xs text-[#111110] disabled:opacity-40" title="Redo">
+            ↷
+          </button>
           <button type="button" onClick={duplicateVersion} className="rounded-md border border-[#e2e1dc] bg-white px-2 py-1 text-xs text-[#111110] hover:bg-[#f2f2ee]">
             + Copy
           </button>
@@ -893,9 +935,9 @@ export function ResumeStudio() {
         </div>
       ) : (
         /* Split Independent Scrollable Studio Workspace */
-        <div className="grid gap-5 lg:grid-cols-12 print:block">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-12 print:block">
           {/* Left Pane: Independently scrollable accordion editor */}
-          <div className="space-y-2.5 lg:col-span-5 lg:h-[calc(100vh-150px)] lg:overflow-y-auto lg:pr-1 print:hidden">
+          <div className="min-w-0 space-y-2.5 lg:col-span-5 lg:h-[calc(100vh-150px)] lg:overflow-y-auto lg:pr-1 print:hidden">
             {/* Active template bar */}
             <div className="panel flex flex-wrap items-center justify-between gap-2 p-3">
               <div className="min-w-0">
@@ -950,14 +992,29 @@ export function ResumeStudio() {
                     <input value={exp.location} onChange={(e) => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, location: e.target.value } : x)) }))} placeholder="Location" className={INPUT_CLS} />
                     <input value={exp.dates} onChange={(e) => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, dates: e.target.value } : x)) }))} placeholder="Dates" className={INPUT_CLS} />
                   </div>
-                  {exp.bullets.map((b, bi) => (
-                    <div key={bi} className="flex gap-1">
-                      <textarea rows={2} value={b} onChange={(e) => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, bullets: x.bullets.map((old, j) => (j === bi ? e.target.value : old)) } : x)) }))} placeholder="Impact bullet with real metric..." className={INPUT_CLS} />
-                      <button type="button" onClick={() => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, bullets: x.bullets.filter((_, j) => j !== bi) } : x)) }))} className="self-start p-1 text-[#8c8c85] hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                  {exp.bullets.map((b, bi) => {
+                    const isPassive = /^(responsible for|helped with|worked on|assisted with)\b/i.test(b.trim());
+                    const hasNum = /\b\d+%|\$\d+|\b\d+(?:\.\d+)?\s*(k|ms|x|users|requests|hours|days|events)\b/i.test(b);
+                    return (
+                      <div key={bi} className="space-y-0.5">
+                        <div className="flex gap-1">
+                          <textarea rows={2} value={b} onChange={(e) => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, bullets: x.bullets.map((old, j) => (j === bi ? e.target.value : old)) } : x)) }))} placeholder="Impact bullet with real metric..." className={INPUT_CLS} />
+                          <button type="button" onClick={() => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, bullets: x.bullets.filter((_, j) => j !== bi) } : x)) }))} className="self-start p-1 text-[#8c8c85] hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                        </div>
+                        {(isPassive || (b.trim().length > 25 && !hasNum)) && (
+                          <p className="pl-0.5 font-mono text-[9.5px] text-[#92400e]">
+                            {isPassive ? "Passive opening — try a strong verb." : "Consider adding a real metric if truthful."}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, bullets: [...x.bullets, ""] } : x)) }))} className="font-medium text-[#163a2e]">+ Add bullet</button>
+                      <button type="button" onClick={() => moveRole(ei, -1)} disabled={ei === 0} className="text-[#5c5c57] disabled:opacity-30" title="Move role up">↑</button>
+                      <button type="button" onClick={() => moveRole(ei, 1)} disabled={ei === resume.experience.length - 1} className="text-[#5c5c57] disabled:opacity-30" title="Move role down">↓</button>
                     </div>
-                  ))}
-                  <div className="flex justify-between text-[11px]">
-                    <button type="button" onClick={() => updateCurrent((p) => ({ ...p, experience: p.experience.map((x, i) => (i === ei ? { ...x, bullets: [...x.bullets, ""] } : x)) }))} className="font-medium text-[#163a2e]">+ Add bullet</button>
                     <button type="button" onClick={() => updateCurrent((p) => ({ ...p, experience: p.experience.filter((_, i) => i !== ei) }))} className="text-rose-700">Remove role</button>
                   </div>
                 </div>
@@ -1050,13 +1107,13 @@ export function ResumeStudio() {
           </div>
 
           {/* Right Pane: Scrollable scaled paper viewport — ZERO clipping or spilling ever */}
-          <div className="lg:col-span-7 print:w-full">
+          <div className="min-w-0 lg:col-span-7 print:w-full">
             <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-[#5c5c57] print:hidden">
               <span className="font-mono">
                 {pageSize.toUpperCase()} ({pageDims.widthPx}×{pageDims.heightPx}) · {pageCount} {pageCount === 1 ? "page" : "pages"}
               </span>
               <div className="flex items-center gap-1.5">
-                <button type="button" onClick={() => setZoom((z) => Math.max(0.45, Math.round((z - 0.1) * 100) / 100))} className="rounded border border-[#e2e1dc] bg-white p-1 hover:bg-[#f2f2ee]" title="Zoom out"><ZoomOut className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setZoom((z) => Math.max(0.36, Math.round((z - 0.1) * 100) / 100))} className="rounded border border-[#e2e1dc] bg-white p-1 hover:bg-[#f2f2ee]" title="Zoom out"><ZoomOut className="h-3.5 w-3.5" /></button>
                 <span className="w-10 text-center font-mono tabular-nums">{Math.round(zoom * 100)}%</span>
                 <button type="button" onClick={() => setZoom((z) => Math.min(1.1, Math.round((z + 0.1) * 100) / 100))} className="rounded border border-[#e2e1dc] bg-white p-1 hover:bg-[#f2f2ee]" title="Zoom in"><ZoomIn className="h-3.5 w-3.5" /></button>
               </div>
@@ -1064,7 +1121,7 @@ export function ResumeStudio() {
 
             <div
               ref={previewWrapRef}
-              className="overflow-auto rounded-[10px] border border-[#e2e1dc] bg-[#ecebe5] p-5 lg:h-[calc(100vh-185px)] print:h-auto print:overflow-visible print:border-0 print:bg-white print:p-0"
+              className="overflow-auto rounded-[10px] border border-[#e2e1dc] bg-[#ecebe5] p-2.5 sm:p-5 lg:h-[calc(100vh-185px)] print:h-auto print:overflow-visible print:border-0 print:bg-white print:p-0"
             >
               {/* Outer scaled bounding box preserves exact scroll height */}
               <div

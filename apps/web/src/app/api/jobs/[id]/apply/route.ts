@@ -59,12 +59,13 @@ export async function POST(
 
     const jobResult = await query<{
       id: string;
+      company_id: string | null;
       title: string;
       description_text: string;
       must_have_skills: string[];
       apply_mode: string;
     }>(
-      `select id, title, description_text, must_have_skills, apply_mode
+      `select id, company_id, title, description_text, must_have_skills, apply_mode
        from jobs
        where (id::text = $1 or slug = $1) and is_active = true
        limit 1`,
@@ -90,15 +91,16 @@ export async function POST(
 
     await query(
       `insert into job_applicants (
-         id, job_id, candidate_user_id, full_name, email, phone, resume_filename,
+         id, company_id, job_id, candidate_user_id, full_name, email, phone, resume_filename,
          resume_storage_key, resume_raw_text, cover_note, match_score, verdict,
          breakdown_json, matched_skills, missing_must_haves, missing_skills,
          evidence_snippets, stage, source
        ) values (
-         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'new','direct_apply'
+         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'new','direct_apply'
        )`,
       [
         ranked.id,
+        job.company_id,
         job.id,
         candidateUser?.id ?? null,
         fullName,

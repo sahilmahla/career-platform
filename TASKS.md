@@ -47,7 +47,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 
 ## Phase 3 — Upgraded Core Engines (Shared by B2C & B2B)
 
-- [~] `P3-1` Seeded starter `skill_aliases` taxonomy in `0002_seed_reference.sql` + alias-aware Go scorer (`Golang`/`Go`, `Postgres`/`PostgreSQL`, `K8s`/`Kubernetes`). *Pending:* expand to 1,000+ cross-industry skills.
+- [~] `P3-1` Seeded starter `skill_aliases` taxonomy in `0002_seed_reference.sql` + alias-aware Go scorer (`Golang`/`Go`, `Postgres`/`PostgreSQL`, `K8s`/`Kubernetes`), expanded with 40+ cross-industry skills across Data/ML, Security, Product, Design, Marketing, Sales, Finance, HR, and Ops (`I15`). *Pending:* expand to 1,000+ skills.
 - [x] `P3-2` Implemented Go scoring engine (`services/api/internal/scoring`) with must-have gates, alias matching, verbatim evidence snippet extraction, and blind-screening identity redaction (+ tests).
 - [~] `P3-3` Implemented DOCX/TXT extraction and magic-byte detection in Go (`internal/resumes`) + PDF/DOCX/TXT extraction in web (`unpdf` + `mammoth`). *Pending:* add Poppler `pdftotext` sidecar in Go container for direct Go-side PDF parsing.
 - [~] `P3-4` Evidence-locked tailoring engine implemented in web (`src/modules/resumes/diff.ts`) with `source_fact_id` linkage & `[ADD METRIC]` prompts. *Pending:* port to Go `internal/tailoring` + optional PII-redacted commercial LLM adapter behind hard spend cap.
@@ -94,7 +94,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 ## Phase 7 — Admin, Trust, Safety & Legal Compliance
 
 - [x] `P7-1` Built `/admin` operations console shell (guarded by `DATABASE_URL` + `ADMIN_EMAILS`, queries `companies`, `jobs`, `background_jobs`, and `audit_logs`).
-- [ ] `P7-2` Implement GDPR / UK GDPR / India DPDP / CCPA consent checkboxes, JSON/ZIP data export, and automated retention cleanup worker.
+- [~] `P7-2` Implemented GDPR / UK GDPR / India DPDP / CCPA consent checkbox on `DirectApplyForm`, hiring-purpose attestation on `EmployerShortlister`, and full local workspace **Export JSON** bundle in `AccountPanel` (`I12`, `I13`, `I19`). *Pending:* server-side DB export/delete & automated retention cleanup worker.
 - [ ] `P7-3` Legal review & finalize `/privacy`, `/terms`, and B2B DPA template.
 
 ---
@@ -129,8 +129,8 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - **Launch category strategy:** Multi-category **schema/architecture from Day 1**, seeded & marketed first in **high-signal white-collar categories** (Engineering, Data/AI, Product, Design, Marketing, Sales, Finance, Operations, HR, Support). Category filters auto-hide empty categories.
 - [x] `F1-1` **Universal Source Adapter Interface (`services/api/internal/jobs`):** Implemented source types (`direct`, `employer_ats_sync`, `curated_direct`, `public_api`, `licensed_feed`), middleman host blocker, and `expire_jobs` worker handler. *Pending:* live employer ATS XML/JSON fetcher & admin quick-add form.
 - [x] `F1-2` **Canonical Deduplication & Quality Scoring:** Implemented trust-priority dedup (`direct > employer_ats_sync > curated_direct > licensed_feed > public_api`), white-collar category classifier, `quality_score`, and `freshness_badge` in Go & web (+ unit tests).
-- [~] `F1-3` **Smart Expiry & Liveness Engine (`expire_jobs` worker):** Policy & DB expiry worker implemented (`missing_runs >= 2`, 30d/45d TTL, 2+ community reports), plus `/jobs/[id]` **Report expired/suspicious** UI & `/api/jobs/[id]/report` route. *Pending:* 24h outbound `HEAD`/`GET` liveness cron.
-- [x] `F1-4` **Rich Discovery UX (`/jobs`):** Auto-hiding category pills, posted-date window filter, Apply Type tabs, sort toggle (`Highest quality` / `Newest` / `Best resume match`), quality/freshness badges, and resume match % ranking.
+- [~] `F1-3` **Smart Expiry & Liveness Engine (`expire_jobs` worker):** Policy & DB expiry worker implemented (`missing_runs >= 2`, 30d/45d TTL, 2+ community reports), SSRF-safe URL guard (`internal/jobs/liveness.go` + tests, `I17`), plus `/jobs/[id]` **Report expired/suspicious** UI & `/api/jobs/[id]/report` route. *Pending:* 24h outbound `HEAD`/`GET` liveness cron.
+- [x] `F1-4` **Rich Discovery UX (`/jobs`):** Auto-hiding category pills, posted-date window filter, Apply Type tabs, sort toggle (`Highest quality` / `Newest` / `Best resume match`), quality/freshness badges, resume match % ranking, **Save to Tracker**, and **2-role side-by-side compare** (`I16`).
 
 ---
 
@@ -155,7 +155,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - [x] `F3-3` **56 Distinct ATS-Safe Templates (`modules/resumes/templates.ts`):** 8 categories × 7 unique declarative specs (*Modern, Classic, Tech & Data, Executive, Editorial, Academic, Graduate, Two-Column*), searchable mini-wireframe gallery, true scaled Letter/A4 paper canvas, live page-break guides (zero overflow/clipping), and independent scrollable editor + preview panes.
 - [x] `F3-4` **100% Client-Side Export Engine:** Browser-side `.docx` export (`docx` `Packer.toBlob`), vector `@media print` PDF export, JSON backup/restore, and plain-text copy.
 - [x] `F3-5` **Multiple Named Versions:** Create, switch, duplicate, delete versions autosaved to `localStorage` (+ optional cloud sync button).
-- [x] `F3-6` **Live Embedded ATS Hygiene Pill & Action-Verb Helper:** Real-time word/metric/passive-verb/page pill and toggleable action-verb bank.
+- [x] `F3-6` **Live Embedded ATS Hygiene Pill & Action-Verb Helper:** Real-time word/metric/passive-verb/page pill, toggleable action-verb bank, 25-step Undo/Redo, `↑`/`↓` role reorder, inline passive-verb / missing-metric bullet hints (`I14`), and mobile `390×844` zero-overflow canvas (`I18`).
 
 ### Feature 4 — Browser-First Interview Prep Studio (`F4`)
 

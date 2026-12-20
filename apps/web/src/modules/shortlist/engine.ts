@@ -1,4 +1,4 @@
-import { extractJobKeywords } from "@/modules/ats/analyzer";
+import { extractJobKeywords, runAtsAuditV2 } from "@/modules/ats/analyzer";
 import { parseStructuredResume } from "@/modules/resumes/parser";
 
 export type ShortlistVerdict = "strong_shortlist" | "review" | "hold";
@@ -33,6 +33,7 @@ export interface RankedCandidate {
   matchedSkills: string[];
   missingMustHaves: string[];
   missingSkills: string[];
+  claimedNotProven: string[];
   evidenceSnippets: string[];
   reason: string;
   stage: ApplicantStage;
@@ -161,6 +162,10 @@ export function scoreCandidateForRole(
         ? "review"
         : "hold";
 
+  // Objective anti-spam signal: skills listed in Skills section with zero mentions in Experience/Projects.
+  const auditV2 = runAtsAuditV2(cleanResume, jobDescription);
+  const claimedNotProven = auditV2.claimedNotProven.slice(0, 6);
+
   const reasonParts: string[] = [];
   if (normalizedMustHaves.length > 0) {
     reasonParts.push(
@@ -195,6 +200,7 @@ export function scoreCandidateForRole(
     matchedSkills,
     missingMustHaves,
     missingSkills: missingRole.slice(0, 10),
+    claimedNotProven,
     evidenceSnippets,
     reason: `${reasonParts.join(" · ")}.`,
     stage: verdict === "strong_shortlist" ? "shortlisted" : "new",

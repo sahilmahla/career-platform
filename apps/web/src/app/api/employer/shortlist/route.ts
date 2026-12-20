@@ -131,8 +131,8 @@ export async function POST(request: Request) {
       if (user) {
         batchId = randomUUID();
         await query(
-          `insert into shortlist_batches (id, owner_user_id, role_title, job_description, must_have_skills, candidate_count)
-           values ($1, $2, $3, $4, $5, $6)`,
+          `insert into shortlist_batches (id, owner_user_id, role_title, job_description, must_have_skills, total_files, processed_files, status)
+           values ($1, $2, $3, $4, $5, $6, $6, 'completed')`,
           [batchId, user.id, roleTitle, jobDescription, mustHaveSkills, ranked.length],
         );
 

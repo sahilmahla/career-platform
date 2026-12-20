@@ -12,6 +12,7 @@ export function DirectApplyForm({ jobId, jobTitle }: { jobId: string; jobTitle: 
   const [phone, setPhone] = useState("");
   const [coverNote, setCoverNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{ applicationId: string; matchScore: number } | null>(null);
@@ -21,6 +22,10 @@ export function DirectApplyForm({ jobId, jobTitle }: { jobId: string; jobTitle: 
     event.preventDefault();
     if (!file) {
       setError("Attach your PDF, DOCX, or TXT resume.");
+      return;
+    }
+    if (!consent) {
+      setError("Confirm consent to share your resume with the hiring team for this role.");
       return;
     }
     setSubmitting(true);
@@ -46,6 +51,22 @@ export function DirectApplyForm({ jobId, jobTitle }: { jobId: string; jobTitle: 
         applicationId: data.applicationId,
         matchScore: data.matchScore,
       });
+      try {
+        const raw = localStorage.getItem("cp_local_applications");
+        const existing = raw ? (JSON.parse(raw) as Array<Record<string, unknown>>) : [];
+        existing.unshift({
+          id: data.applicationId || crypto.randomUUID(),
+          companyName: "Direct Employer",
+          roleTitle: jobTitle,
+          jobUrl: window.location.href,
+          status: "applied",
+          notes: `Direct apply (match score: ${data.matchScore}/100)`,
+          updatedAt: new Date().toISOString(),
+        });
+        localStorage.setItem("cp_local_applications", JSON.stringify(existing));
+      } catch {
+        // ignore storage errors
+      }
     } catch {
       setError("Network error while submitting application.");
     } finally {
@@ -128,6 +149,16 @@ export function DirectApplyForm({ jobId, jobTitle }: { jobId: string; jobTitle: 
           </>
         )}
       </button>
+
+      <label className="flex items-start gap-2 text-[11px] leading-snug text-[#5c5c57]">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+          className="mt-0.5 accent-[#163a2e]"
+        />
+        <span>I consent to share this resume solely with the hiring team for this application.</span>
+      </label>
 
       <button
         type="submit"
