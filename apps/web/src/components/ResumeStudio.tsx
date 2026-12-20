@@ -21,6 +21,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { exportResumeDocxInBrowser, type ResumeDocumentModel } from "@/modules/resumes/client-docx";
 import type { StructuredResume } from "@/modules/resumes/parser";
 import {
@@ -199,6 +200,7 @@ function TemplateMiniWireframe({ tpl }: { tpl: ResumeTemplateSpec }) {
 }
 
 export function ResumeStudio() {
+  const { entitlements, openUpgradeModal } = useAuth();
   const [studioTab, setStudioTab] = useState<"editor" | "templates">("editor");
   const [versions, setVersions] = useState<ResumeDocumentModel[]>([INITIAL_MODEL]);
   const [activeId, setActiveId] = useState<string>(INITIAL_MODEL.id);
@@ -300,6 +302,16 @@ export function ResumeStudio() {
   const pageCount = Math.max(1, Math.ceil((sheetHeight - 8) / pageDims.heightPx));
 
   function applyTemplate(next: ResumeTemplateSpec) {
+    const idx = RESUME_TEMPLATES.findIndex((t) => t.id === next.id);
+    if (
+      entitlements.resumeTemplatesFreeCount !== null &&
+      idx >= entitlements.resumeTemplatesFreeCount
+    ) {
+      openUpgradeModal(
+        `Free plan includes the first ${entitlements.resumeTemplatesFreeCount} core templates. Upgrade to unlock all ${RESUME_TEMPLATES.length} templates.`,
+      );
+      return;
+    }
     setTemplateId(next.id);
     setAccent(next.defaultAccent);
     setDensity(next.defaultDensity);
@@ -361,6 +373,15 @@ export function ResumeStudio() {
   }
 
   function duplicateVersion() {
+    if (
+      entitlements.resumeVersions !== null &&
+      versions.length >= entitlements.resumeVersions
+    ) {
+      openUpgradeModal(
+        `Free plan includes ${entitlements.resumeVersions} saved resume version. Upgrade for unlimited tailored versions.`,
+      );
+      return;
+    }
     const copy: ResumeDocumentModel = {
       ...(JSON.parse(JSON.stringify(resume)) as ResumeDocumentModel),
       id: `ver-${Date.now()}`,
@@ -456,6 +477,10 @@ export function ResumeStudio() {
   }
 
   async function handleDocxExport() {
+    if (!entitlements.resumeDocxExport) {
+      openUpgradeModal("DOCX export is included on Sprint, 90-Day Pass, and Pro Monthly plans.");
+      return;
+    }
     setExporting(true);
     setError(null);
     try {
@@ -909,6 +934,10 @@ export function ResumeStudio() {
           <div className="grid gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {filteredTemplates.map((t) => {
               const active = t.id === templateId;
+              const idx = RESUME_TEMPLATES.findIndex((x) => x.id === t.id);
+              const locked =
+                entitlements.resumeTemplatesFreeCount !== null &&
+                idx >= entitlements.resumeTemplatesFreeCount;
               return (
                 <button
                   key={t.id}
@@ -924,8 +953,8 @@ export function ResumeStudio() {
                       <p className="truncate text-xs font-semibold text-[#111110]">{t.name}</p>
                       <p className="truncate text-[11px] text-[#5c5c57]">{t.note}</p>
                     </div>
-                    <span className="shrink-0 rounded border border-[#e2e1dc] bg-white px-1.5 py-0.5 font-mono text-[9px] font-medium text-[#5c5c57]">
-                      {t.tier}
+                    <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-medium ${locked ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]" : "border-[#e2e1dc] bg-white text-[#5c5c57]"}`}>
+                      {locked ? "Pro" : t.tier}
                     </span>
                   </div>
                 </button>

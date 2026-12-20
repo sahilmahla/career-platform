@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { CoachCardDrawer } from "@/components/CoachCardDrawer";
 import {
   COACH_STORAGE_KEY,
@@ -81,6 +82,7 @@ type PlanView = "timeline" | "board";
 type MobileTab = "plan" | "chat";
 
 export function CoachWorkspace() {
+  const { entitlements, openUpgradeModal } = useAuth();
   const [boards, setBoards] = useState<CoachBoard[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [undoStack, setUndoStack] = useState<CoachBoard[]>([]);
@@ -268,6 +270,11 @@ export function CoachWorkspace() {
           return;
         }
 
+        if (res.status === 402 && data.error) {
+          openUpgradeModal(data.error);
+          setSending(false);
+          return;
+        }
         if (!res.ok && data.error) {
           setAiError(`${data.error} Used the built-in planner for this message.`);
         }
@@ -291,6 +298,12 @@ export function CoachWorkspace() {
   }
 
   function newBoard() {
+    if (entitlements.coachBoards !== null && boards.length >= entitlements.coachBoards) {
+      openUpgradeModal(
+        `Free plan includes ${entitlements.coachBoards} active Coach board. Upgrade for unlimited boards.`,
+      );
+      return;
+    }
     const fresh = createBlankBoard(`Plan ${boards.length + 1}`);
     persist([fresh, ...boards]);
     setActiveId(fresh.id);
@@ -382,6 +395,15 @@ export function CoachWorkspace() {
   function addQuickCard(e?: React.FormEvent, defaultTitle = "") {
     e?.preventDefault();
     if (!board) return;
+    if (
+      entitlements.coachCardsPerBoard !== null &&
+      board.cards.length >= entitlements.coachCardsPerBoard
+    ) {
+      openUpgradeModal(
+        `Free plan allows up to ${entitlements.coachCardsPerBoard} cards per board. Upgrade for unlimited cards.`,
+      );
+      return;
+    }
     const title = (quickCard || defaultTitle).trim();
     if (!title) return;
     const card: CoachCard = {
@@ -623,6 +645,15 @@ export function CoachWorkspace() {
             <span className="font-mono text-[11px] text-[#5c5c57] tabular-nums">
               {stats.done}/{stats.total} done ({stats.progressPct}%) · {stats.remainingHours}h left · ~{stats.estimatedWeeks}w
             </span>
+            {!entitlements.isPaid && entitlements.coachCardsPerBoard !== null && (
+              <button
+                type="button"
+                onClick={() => openUpgradeModal("Upgrade for unlimited Coach boards, cards, and built-in AI coaching.")}
+                className="rounded border border-[#e2e1dc] bg-white px-2 py-0.5 font-mono text-[10px] text-[#5c5c57] hover:border-[#163a2e] hover:text-[#163a2e]"
+              >
+                Free · {boards.length}/{entitlements.coachBoards} board · {board.cards.length}/{entitlements.coachCardsPerBoard} cards
+              </button>
+            )}
             {stats.budgetHours !== null && (
               stats.overBudgetHours > 0 ? (
                 <button
