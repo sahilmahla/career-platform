@@ -1,0 +1,115 @@
+# Production single-VPS topology (PostgreSQL 17 + Go API + Worker + Next.js Web + Caddy TLS).
+# Usage:
+#   cp .env.example .env   # fill POSTGRES_PASSWORD, DOMAIN, billing, storage
+#   sudo docker compose -f deploy/compose.prod.yml --env-file .env up -d --build
+#   sudo docker compose -f deploy/compose.prod.yml --env-file .env run --rm api --mode=migrate
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: career_platform
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d career_platform"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: Dockerfile.api
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/career_platform?sslmode=disable
+      ALLOWED_ORIGINS: ${NEXT_PUBLIC_APP_URL:-https://example.com}
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: Dockerfile.api
+    command: ["--mode=worker"]
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/career_platform?sslmode=disable
+      WORKER_CONCURRENCY: "2"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://example.com}
+      NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-ProofFit}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-support@example.com}
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/career_platform?sslmode=disable
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      BILLING_PROVIDER: ${BILLING_PROVIDER:-paddle}
+      BILLING_WEBHOOK_SECRET: ${BILLING_WEBHOOK_SECRET:-}
+      BILLING_CHECKOUT_URL_SPRINT_7D: ${BILLING_CHECKOUT_URL_SPRINT_7D:-}
+      BILLING_CHECKOUT_URL_PRO_MONTHLY: ${BILLING_CHECKOUT_URL_PRO_MONTHLY:-}
+      BILLING_CHECKOUT_URL_PASS_90D: ${BILLING_CHECKOUT_URL_PASS_90D:-}
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_MONTHLY_SPEND_CAP_USD: ${AI_MONTHLY_SPEND_CAP_USD:-0}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

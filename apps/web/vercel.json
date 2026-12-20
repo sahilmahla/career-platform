@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/resumes/parse/route.ts": {
+      "maxDuration": 30
+    },
+    "src/app/api/ats/analyze/route.ts": {
+      "maxDuration": 30
+    },
+    "src/app/api/employer/shortlist/route.ts": {
+      "maxDuration": 45
+    },
+    "src/app/api/coach/route.ts": {
+      "maxDuration": 30
+    }
+  }
+}
