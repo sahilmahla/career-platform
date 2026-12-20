@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_COACH_CONFIG,
   applyCoachOperations,
   applyCoachPrompt,
   createBlankBoard,
   exportBoardMarkdown,
   getBoardStats,
   normalizeBoard,
+  rebuildBoardFromConfig,
 } from "./engine";
+import { getAllCuratedResources, getBestResourcesForTopic, searchResources } from "./resources";
 
 test("coach honors already-known skill synonyms, prioritizes high-signal topics, and balances every week", () => {
   const blank = createBlankBoard();
@@ -109,4 +112,48 @@ test("coach applies structured operations and normalizes legacy boards safely", 
   assert.equal(changes.length, 2);
   assert.equal(board.cards.find((c) => c.title === "SQL")?.column, "learning");
   assert.equal(board.cards.find((c) => c.title === "Indexing Deep Dive")?.subtasks.length, 2);
+});
+
+test("curated resource library returns verified HTTPS links and filters cleanly", () => {
+  const all = getAllCuratedResources();
+  assert.ok(all.length >= 180, `expected >= 180 resources, got ${all.length}`);
+  for (const r of all) {
+    assert.match(r.url, /^https:\/\//);
+  }
+
+  const freeSql = searchResources("postgresql", { cost: "free", limit: 10 });
+  assert.ok(freeSql.length >= 2);
+  assert.ok(freeSql.every((r) => r.cost !== "Paid"));
+
+  const bestRust = getBestResourcesForTopic("rust async", { costPref: "free_only", learningStyle: "reading" }, 3);
+  assert.ok(bestRust.some((r) => r.url.includes("rust-lang.org") || r.url.includes("tokio.rs")));
+
+  const chat = applyCoachPrompt(createBlankBoard(), "best resources for PostgreSQL");
+  assert.equal(chat.board.cards.length, 0);
+  const lastMsg = chat.board.messages[chat.board.messages.length - 1];
+  assert.ok((lastMsg?.recommendedResources?.length ?? 0) >= 2);
+});
+
+test("rebuildBoardFromConfig applies level, focus topics, known skills, and free-only resources", () => {
+  const blank = createBlankBoard("Custom");
+  const { board } = rebuildBoardFromConfig(
+    blank,
+    {
+      ...DEFAULT_COACH_CONFIG,
+      targetRole: "Backend Engineer",
+      level: "experienced",
+      learningStyle: "hands_on",
+      costPref: "free_only",
+      knownSkills: ["Python"],
+      focusTopics: ["Kafka"],
+      includeCapstone: true,
+      splitLongTopics: true,
+    },
+    8,
+    10,
+  );
+  assert.ok(board.cards.some((c) => c.title.toLowerCase().includes("kafka")));
+  assert.ok(board.cards.some((c) => c.column === "done"));
+  assert.ok(board.cards.every((c) => c.column === "done" || c.hours <= 8));
+  assert.ok(board.cards.some((c) => c.resources.length > 0));
 });

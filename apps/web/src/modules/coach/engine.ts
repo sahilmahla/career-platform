@@ -1,8 +1,51 @@
 import { extractJobKeywords } from "@/modules/ats/analyzer";
+import {
+  getBestResourcesForTopic,
+  type LearningStyle,
+  type ResourceCostPref,
+  type ResourceFormat,
+} from "@/modules/coach/resources";
 import { ROLE_ROADMAPS } from "@/modules/roadmap/catalog";
 
 export type CardColumn = "todo" | "learning" | "done";
 export type CardPriority = "core" | "optional";
+export type LearnerLevel = "beginner" | "intermediate" | "experienced" | "switcher";
+
+export interface CoachConfig {
+  targetRole: string;
+  level: LearnerLevel;
+  learningStyle: LearningStyle;
+  costPref: ResourceCostPref;
+  preferredFormats: ResourceFormat[];
+  studyDaysPerWeek: number;
+  knownSkills: string[];
+  focusTopics: string[];
+  includeCapstone: boolean;
+  splitLongTopics: boolean;
+}
+
+export interface SavedResource {
+  id: string;
+  title: string;
+  url: string;
+  format: ResourceFormat;
+  cost: "Free" | "Free tier" | "Paid";
+  note?: string;
+  done: boolean;
+}
+
+export const DEFAULT_COACH_CONFIG: CoachConfig = {
+  targetRole: "",
+  level: "intermediate",
+  learningStyle: "balanced",
+  costPref: "free_first",
+  preferredFormats: [],
+  studyDaysPerWeek: 5,
+  knownSkills: [],
+  focusTopics: [],
+  includeCapstone: true,
+  splitLongTopics: true,
+};
 
 export interface CoachSubtask {
   id: string;
@@ -42,6 +85,13 @@ export interface ChatMessage {
   timestamp: string;
   changes?: string[];
   actions?: ChatActionChip[];
+  recommendedResources?: Array<{
+    title: string;
+    url: string;
+    format: ResourceFormat;
+    cost: string;
+    whyBest: string;
+  }>;
   source?: "local" | "ai";
 }
 
@@ -51,6 +101,8 @@ export interface CoachBoard {
   goal: string;
   weeklyHours: number;
   targetWeeks: number | null;
+  config: CoachConfig;
+  savedResources: SavedResource[];
   cards: CoachCard[];
   messages: ChatMessage[];
   updatedAt: string;
@@ -113,6 +165,59 @@ export function normalizeBoard(raw: Partial<CoachBoard>): CoachBoard {
       }))
     : [];
 
+  const rawCfg = (raw.config ?? {}) as Partial<CoachConfig>;
+  const config: CoachConfig = {
+    targetRole: typeof rawCfg.targetRole === "string" ? rawCfg.targetRole : "",
+    level:
+      rawCfg.level === "beginner" ||
+      rawCfg.level === "experienced" ||
+      rawCfg.level === "switcher"
+        ? rawCfg.level
+        : "intermediate",
+    learningStyle:
+      rawCfg.learningStyle === "hands_on" ||
+      rawCfg.learningStyle === "reading" ||
+      rawCfg.learningStyle === "video" ||
+      rawCfg.learningStyle === "interview"
+        ? rawCfg.learningStyle
+        : "balanced",
+    costPref:
+      rawCfg.costPref === "free_only" || rawCfg.costPref === "all"
+        ? rawCfg.costPref
+        : "free_first",
+    preferredFormats: Array.isArray(rawCfg.preferredFormats)
+      ? rawCfg.preferredFormats
+      : [],
+    studyDaysPerWeek:
+      Number.isFinite(Number(rawCfg.studyDaysPerWeek)) &&
+      Number(rawCfg.studyDaysPerWeek) >= 1 &&
+      Number(rawCfg.studyDaysPerWeek) <= 7
+        ? Math.floor(Number(rawCfg.studyDaysPerWeek))
+        : 5,
+    knownSkills: Array.isArray(rawCfg.knownSkills)
+      ? rawCfg.knownSkills.filter((x) => typeof x === "string")
+      : [],
+    focusTopics: Array.isArray(rawCfg.focusTopics)
+      ? rawCfg.focusTopics.filter((x) => typeof x === "string")
+      : [],
+    includeCapstone: rawCfg.includeCapstone !== false,
+    splitLongTopics: rawCfg.splitLongTopics !== false,
+  };
+
+  const savedResources: SavedResource[] = Array.isArray(raw.savedResources)
+    ? raw.savedResources
+        .filter((r) => r && typeof r.title === "string" && typeof r.url === "string")
+        .map((r, idx) => ({
+          id: typeof r.id === "string" && r.id ? r.id : `sres-${idx}`,
+          title: r.title,
+          url: r.url,
+          format: r.format ?? "docs",
+          cost: r.cost === "Paid" ? "Paid" : r.cost === "Free tier" ? "Free tier" : "Free",
+          note: typeof r.note === "string" ? r.note : undefined,
+          done: Boolean(r.done),
+        }))
+    : [];
+
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id : `board-${Date.now()}`,
     name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "My Plan",
@@ -122,6 +227,8 @@ export function normalizeBoard(raw: Partial<CoachBoard>): CoachBoard {
       raw.targetWeeks && Number.isFinite(Number(raw.targetWeeks)) && Number(raw.targetWeeks) >= 1
         ? Math.floor(Number(raw.targetWeeks))
         : null,
+    config,
+    savedResources,
     cards,
     messages: Array.isArray(raw.messages) ? raw.messages : [],
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
@@ -135,6 +242,8 @@ export function createBlankBoard(name = "My Plan"): CoachBoard {
     goal: "",
     weeklyHours: 8,
     targetWeeks: null,
+    config: { ...DEFAULT_COACH_CONFIG, knownSkills: [], focusTopics: [], preferredFormats: [] },
+    savedResources: [],
     cards: [],
     messages: [],
     updatedAt: new Date().toISOString(),
@@ -306,14 +415,18 @@ function findResourcesForTerm(term: string): {
     };
   }
   const cleanTitle = term.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
+  const curated = getBestResourcesForTopic(term, {}, 3).map((r) => ({
+    title: r.title,
+    url: r.url,
+  }));
   return {
     title: cleanTitle,
     hours: 6,
     note: `Learn core concepts, common failure modes, and apply ${term.trim()} in one small working example.`,
     practiceTask: `Build a minimal runnable example demonstrating ${term.trim()} and write 3 bullet notes on trade-offs.`,
-    resources: [],
+    resources: curated,
     subtasks: [
-      { id: `st-${Date.now()}-0`, text: `Read official docs / quickstart for ${term.trim()}`, done: false },
+      { id: `st-${Date.now()}-0`, text: `Study top resource for ${term.trim()}`, done: false },
       { id: `st-${Date.now()}-1`, text: `Build one small hands-on example`, done: false },
       { id: `st-${Date.now()}-2`, text: `Summarize 3 pitfalls or trade-offs`, done: false },
     ],
@@ -650,7 +763,237 @@ export function exportBoardMarkdown(board: CoachBoard): string {
     lines.push("");
   }
 
+  if (board.savedResources.length > 0) {
+    lines.push(`## Saved Resources (${board.savedResources.length})`, "");
+    for (const r of board.savedResources) {
+      lines.push(`- [${r.done ? "x" : " "}] [${r.title}](${r.url}) (${r.format} · ${r.cost})`);
+    }
+    lines.push("");
+  }
+
   return lines.join("\n").trim() + "\n";
+}
+
+/**
+ * Rebuilds the entire board strictly from the user's explicit CoachConfig
+ * (role/topic, level, style, cost preference, formats, known skills, focus
+ * areas, capstone toggle, and split-long-topics toggle).
+ */
+export function rebuildBoardFromConfig(
+  board: CoachBoard,
+  nextConfig: CoachConfig,
+  overrideWeeklyHours?: number,
+  overrideTargetWeeks?: number | null,
+): { board: CoachBoard; reply: string; changes: string[] } {
+  const now = new Date().toISOString();
+  const weeklyHours = Math.max(1, Math.min(60, overrideWeeklyHours ?? board.weeklyHours));
+  const targetWeeks = overrideTargetWeeks !== undefined ? overrideTargetWeeks : board.targetWeeks;
+  const target = nextConfig.targetRole.trim() || board.goal || "Backend Engineer";
+  const roleSlug = findMatchingRoleSlug(target);
+  const role = roleSlug ? ROLE_ROADMAPS.find((r) => r.slug === roleSlug) : null;
+
+  const styleHint =
+    nextConfig.learningStyle === "hands_on"
+      ? "Prioritize building and verifying over passive reading."
+      : nextConfig.learningStyle === "reading"
+        ? "Favor canonical books, specs, and official documentation."
+        : nextConfig.learningStyle === "video"
+          ? "Pair structured video courses with quick hands-on notes."
+          : nextConfig.learningStyle === "interview"
+            ? "Practice explaining trade-offs aloud under time pressure."
+            : "";
+
+  const attachResources = (topicQuery: string, fallback: CoachResource[]) => {
+    const matched = getBestResourcesForTopic(
+      topicQuery,
+      {
+        costPref: nextConfig.costPref,
+        preferredFormats: nextConfig.preferredFormats,
+        level: nextConfig.level,
+        learningStyle: nextConfig.learningStyle,
+      },
+      3,
+    ).map((r) => ({ title: r.title, url: r.url }));
+    const merged: CoachResource[] = [...matched];
+    if (nextConfig.costPref !== "free_only") {
+      for (const f of fallback) {
+        if (!merged.some((m) => m.url === f.url) && merged.length < 3) merged.push(f);
+      }
+    } else if (merged.length === 0) {
+      merged.push(...fallback.slice(0, 3));
+    }
+    return merged.slice(0, 3);
+  };
+
+  let cards: CoachCard[] = [];
+  const knownTerms = nextConfig.knownSkills.map((k) => k.trim().toLowerCase()).filter(Boolean);
+
+  if (role) {
+    const candidates = role.phases
+      .flatMap((p) =>
+        p.topics.map((t) => ({
+          ...t,
+          phaseNumber: p.number,
+        })),
+      )
+      .sort((a, b) => {
+        const score = (x: typeof a) => {
+          let s = topicImpactScore(x.title, x.priority === "core" ? "core" : "optional");
+          if (nextConfig.level === "experienced" && x.phaseNumber === 1) s -= 12;
+          if (nextConfig.level === "experienced" && x.phaseNumber >= 2) s += 10;
+          if ((nextConfig.level === "beginner" || nextConfig.level === "switcher") && x.phaseNumber === 1) s += 8;
+          if (nextConfig.focusTopics.some((f) => x.title.toLowerCase().includes(f.toLowerCase()))) s += 30;
+          return s;
+        };
+        return score(b) - score(a);
+      });
+
+    const maxTopics = targetWeeks && targetWeeks <= 10 ? 4 : 7;
+    const seenKnown = new Set<string>();
+    for (const c of candidates) {
+      const card: CoachCard = {
+        id: makeCardId(cards.length),
+        title: c.title,
+        kind: "skill",
+        column: "todo",
+        priority: c.priority === "core" ? "core" : "optional",
+        week: 1,
+        hours: c.estHours,
+        note: styleHint ? `${c.summary} ${styleHint}` : c.summary,
+        practiceTask: c.practiceTask,
+        resources: attachResources(
+          c.title,
+          c.resources.map((r) => ({ title: r.title, url: r.url })),
+        ),
+        subtasks: c.subtopics.slice(0, 3).map((text, i) => ({
+          id: `st-${Date.now()}-${cards.length}-${i}`,
+          text,
+          done: false,
+        })),
+        tags: [role.slug],
+      };
+      const hitKnown = knownTerms.find((k) => cardMatchesTerm(card, k));
+      if (hitKnown) {
+        if (!seenKnown.has(c.title)) {
+          seenKnown.add(c.title);
+          cards.push({ ...card, column: "done", note: `Marked done based on "${hitKnown}". ${card.note}` });
+        }
+        continue;
+      }
+      if (cards.filter((x) => x.column !== "done").length < maxTopics) {
+        cards.push(card);
+      }
+    }
+
+    // Ensure custom focus topics that weren't already covered get injected cleanly.
+    for (const f of nextConfig.focusTopics) {
+      const ft = f.trim();
+      if (!ft || cards.some((c) => cardMatchesTerm(c, ft))) continue;
+      const info = findResourcesForTerm(ft);
+      cards.push({
+        id: makeCardId(cards.length),
+        title: info.title,
+        kind: "skill",
+        column: "todo",
+        priority: "core",
+        week: 1,
+        hours: Math.min(weeklyHours, info.hours),
+        note: info.note,
+        practiceTask: info.practiceTask,
+        resources: attachResources(ft, info.resources),
+        subtasks: info.subtasks,
+        tags: ["focus", ft.toLowerCase()],
+      });
+    }
+
+    if (nextConfig.includeCapstone && role.phases[0]?.milestoneProject) {
+      const proj = role.phases[0].milestoneProject;
+      cards.push({
+        id: makeCardId(cards.length),
+        title: `Project: ${proj.title}`,
+        kind: "project",
+        column: "todo",
+        priority: "core",
+        week: 1,
+        hours: Math.min(Math.max(4, weeklyHours), 8),
+        note: proj.description,
+        resources: [],
+        subtasks: proj.deliverables.slice(0, 3).map((text, i) => ({
+          id: `st-${Date.now()}-cap-${i}`,
+          text,
+          done: false,
+        })),
+        tags: ["project", role.slug],
+      });
+    }
+  } else {
+    cards = buildCustomTopicCards(target, weeklyHours, targetWeeks).map((c) => ({
+      ...c,
+      resources: attachResources(`${target} ${c.title}`, c.resources),
+    }));
+    for (const f of nextConfig.focusTopics) {
+      const ft = f.trim();
+      if (!ft || cards.some((c) => cardMatchesTerm(c, ft))) continue;
+      const info = findResourcesForTerm(ft);
+      cards.push({
+        id: makeCardId(cards.length),
+        title: info.title,
+        kind: "skill",
+        column: "todo",
+        priority: "core",
+        week: 1,
+        hours: Math.min(weeklyHours, info.hours),
+        note: info.note,
+        practiceTask: info.practiceTask,
+        resources: attachResources(ft, info.resources),
+        subtasks: info.subtasks,
+        tags: ["focus"],
+      });
+    }
+  }
+
+  if (targetWeeks) {
+    cards = trimCardsToBudget(cards, targetWeeks * weeklyHours).kept;
+  }
+  if (nextConfig.splitLongTopics) {
+    cards = splitOversizedCards(cards, weeklyHours);
+  }
+  cards = autoScheduleWeeks(cards, weeklyHours);
+
+  const stats = getBoardStats({ ...board, cards, weeklyHours, targetWeeks });
+  const name = role ? `${role.shortTitle} Plan` : `${target.slice(0, 28)} Plan`;
+  const changes = [
+    `Rebuilt ${cards.length} cards (${stats.estimatedWeeks} wks)`,
+    `Level: ${nextConfig.level}`,
+    `Style: ${nextConfig.learningStyle.replace("_", " ")}`,
+  ];
+  const reply = `Rebuilt "${name}" for ${nextConfig.level} level (${nextConfig.learningStyle.replace("_", " ")}, ${nextConfig.costPref.replace("_", " ")}) — ${stats.remainingHours}h across ~${stats.estimatedWeeks} week(s) at ${weeklyHours}h/wk, with matched resources attached to every card.`;
+
+  return {
+    board: {
+      ...board,
+      name,
+      goal: `Master ${role ? role.title : target}`,
+      weeklyHours,
+      targetWeeks,
+      config: nextConfig,
+      cards,
+      messages: [
+        ...board.messages,
+        {
+          id: `m-${Date.now()}-c`,
+          role: "coach" as const,
+          text: reply,
+          timestamp: now,
+          changes,
+          source: "local" as const,
+        },
+      ].slice(-80),
+      updatedAt: now,
+    },
+    reply,
+    changes,
+  };
 }
 
 /**
@@ -896,6 +1239,87 @@ export function applyCoachPrompt(
       actions.push({ label: `Fit to ${targetWeeks} weeks`, prompt: `Make it fit in ${targetWeeks} weeks` });
     }
     return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, reply, [], now, actions);
+  }
+
+  // 3b. Best resources lookup (never mutates the board unless user clicks Add)
+  const resourceMatch = raw.match(
+    /(?:best|top|good|recommend(?:ed)?|find|free|show|give me)?\s*(?:resources?|courses?|books?|docs?|documentation|tutorials?|videos?|guides?|links?)\s+(?:for|on|to learn|about)\s+(.+?)[\s?.!]*$/i,
+  );
+  if (resourceMatch?.[1]) {
+    const query = resourceMatch[1].trim();
+    const wantsFree = /\bfree\b/i.test(raw) || board.config.costPref === "free_only";
+    const fmtHint: ResourceFormat[] = /\bbooks?\b/i.test(raw)
+      ? ["book"]
+      : /\bcourses?\b/i.test(raw)
+        ? ["course"]
+        : /\bvideos?\b/i.test(raw)
+          ? ["video"]
+          : /\bdocs?|documentation\b/i.test(raw)
+            ? ["docs"]
+            : board.config.preferredFormats;
+
+    const subQueries = query
+      .split(/\s*(?:,|\/|\band\b)\s*/i)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+
+    const perQuery = subQueries.length > 1 ? Math.max(2, Math.floor(4 / subQueries.length)) : 4;
+    const seenUrls = new Set<string>();
+    const hits = [];
+    for (const sq of subQueries.length > 1 ? subQueries : [query]) {
+      const found = getBestResourcesForTopic(
+        sq,
+        {
+          costPref: wantsFree ? "free_only" : board.config.costPref,
+          preferredFormats: fmtHint,
+          level: board.config.level,
+          learningStyle: board.config.learningStyle,
+        },
+        perQuery,
+      );
+      for (const h of found) {
+        if (!seenUrls.has(h.url) && hits.length < 4) {
+          seenUrls.add(h.url);
+          hits.push(h);
+        }
+      }
+    }
+
+    const reply =
+      hits.length > 0
+        ? `Top verified resources for "${query}" (${hits.length} matched to your preferences):`
+        : `No exact catalog match for "${query}" yet. Open the Resources tab to search all 200+ curated links, or connect an AI key in Model settings for custom web recommendations.`;
+
+    return {
+      board: {
+        ...board,
+        messages: [
+          ...board.messages,
+          { id: `m-${Date.now()}-u`, role: "user" as const, text: raw, timestamp: now },
+          {
+            id: `m-${Date.now()}-c`,
+            role: "coach" as const,
+            text: reply,
+            timestamp: now,
+            recommendedResources: hits.map((h) => ({
+              title: h.title,
+              url: h.url,
+              format: h.format,
+              cost: h.cost,
+              whyBest: h.whyBest,
+            })),
+            actions:
+              hits.length > 0
+                ? [{ label: `Add "${query.slice(0, 26).trim()}"`, prompt: `Add ${query}` }]
+                : undefined,
+            source: "local" as const,
+          },
+        ].slice(-80),
+        updatedAt: now,
+      },
+      reply,
+      changes: [],
+    };
   }
 
   // 4. Explain / why / how to practice a topic (NEVER turn questions into cards)
