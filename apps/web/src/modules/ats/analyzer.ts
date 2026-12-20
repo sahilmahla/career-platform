@@ -67,6 +67,23 @@ const STOPWORDS = new Set([
   "to", "under", "up", "us", "use", "using", "very", "want", "we", "well", "were", "what", "when",
   "where", "which", "while", "who", "will", "with", "within", "without", "work", "working", "would",
   "year", "years", "you", "your",
+  // Contraction fragments & common JD fluff
+  "ll", "re", "ve", "don", "won", "isn", "aren", "wasn", "weren", "doesn", "didn", "hasn", "haven",
+  "hadn", "couldn", "wouldn", "shouldn", "let", "etc", "via", "per", "non", "eg", "ie", "vs",
+  "able", "apply", "applying", "based", "benefits", "best", "bonus", "bring", "candidate", "candidates",
+  "care", "collaborate", "collaborative", "comfortable", "communicate", "communication", "companies",
+  "competitive", "contribute", "core", "create", "culture", "current", "currently", "deliver",
+  "developing", "diversity", "drive", "driving", "end", "ensure", "ensuring", "environment", "equal",
+  "equity", "everything", "exciting", "fast", "features", "first", "flexible", "focus", "focused",
+  "free", "full", "global", "grow", "growing", "hands", "home", "hybrid", "impact", "join", "joining",
+  "keep", "key", "large", "latest", "lead", "leading", "learn", "learning", "level", "life", "long",
+  "love", "maintain", "maintaining", "many", "meaningful", "mission", "month", "months", "much",
+  "next", "nice", "open", "paced", "paid", "part", "passionate", "perks", "please", "problem",
+  "problems", "product", "products", "project", "projects", "proven", "quality", "quick", "quickly",
+  "real", "remote", "salary", "scale", "self", "send", "senior", "ship", "shipping", "small", "solve",
+  "solving", "someone", "startup", "startups", "systems", "take", "technical", "tell", "term", "things",
+  "today", "tools", "top", "turn", "understand", "values", "want", "way", "ways", "week", "weeks",
+  "world", "write", "writing",
 ]);
 
 const KNOWN_MULTI_WORD_SKILLS = [
@@ -175,29 +192,48 @@ function matchesWithAlias(haystack: string, term: string): boolean {
 }
 
 export function extractJobKeywords(jobDescription: string, limit = 24): string[] {
-  const normalized = normalize(jobDescription);
-  const reqIdx = normalized.search(/\b(requirements|qualifications|must[- ]have)\b/);
-  const reqSlice = reqIdx >= 0 ? normalized.slice(reqIdx) : "";
+  // Strip English contractions first so "we'll"/"you're"/"don't" never become "ll"/"re"/"don".
+  const stripped = normalize(jobDescription).replace(/['’](ll|re|ve|m|s|d|t)\b/gi, "");
+  const reqIdx = stripped.search(/\b(requirements|qualifications|must[- ]have)\b/);
+  const reqSlice = reqIdx >= 0 ? stripped.slice(reqIdx) : "";
   const scored = new Map<string, number>();
 
   for (const phrase of KNOWN_MULTI_WORD_SKILLS) {
-    if (containsTerm(normalized, phrase)) {
+    if (containsTerm(stripped, phrase)) {
       const weight = reqSlice && containsTerm(reqSlice, phrase) ? 8 : 5;
       scored.set(phrase, (scored.get(phrase) ?? 0) + weight);
     }
   }
 
-  const tokens = normalized.match(/[a-z][a-z0-9+#.-]{1,28}/g) ?? [];
+  const techShort = new Set([
+    "go", "c++", "c#", "sql", "aws", "gcp", "api", "css", "html", "git",
+    "llm", "etl", "qa", "ai", "ml", "ui", "ux", "ci", "cd", "hr", "pr", "bi", "r",
+  ]);
+  const knownSingle = new Set(Object.keys(SKILL_ALIASES).concat(Object.values(SKILL_ALIASES)));
+
+  const tokens = stripped.match(/[a-z][a-z0-9+#.-]{1,28}/g) ?? [];
   for (const raw of tokens) {
     const token = canonical(raw.replace(/[.,-]+$/g, ""));
     if (token.length < 2 || STOPWORDS.has(token) || /^\d+$/.test(token)) continue;
+    // Reject short 2-character tokens unless they are real tech/business acronyms.
+    if (token.length <= 2 && !techShort.has(token)) continue;
+    // Reject pure single-letter fragments or obvious vowel-less gibberish unless known tech.
+    if (!knownSingle.has(token) && !techShort.has(token) && !/[aeiouy]/.test(token) && !/[+#./]/.test(token)) continue;
+
     const bonus = reqSlice && containsTerm(reqSlice, token) ? 2 : 1;
-    scored.set(token, (scored.get(token) ?? 0) + bonus);
+    const knownBoost = knownSingle.has(token) ? 3 : 0;
+    scored.set(token, (scored.get(token) ?? 0) + bonus + knownBoost);
   }
 
-  const techShort = new Set(["go", "c++", "c#", "sql", "aws", "gcp", "api", "css", "html", "git", "llm", "etl", "qa"]);
   return [...scored.entries()]
-    .filter(([term, count]) => count >= 2 || KNOWN_MULTI_WORD_SKILLS.includes(term) || techShort.has(term) || /[+#.]/.test(term))
+    .filter(
+      ([term, count]) =>
+        count >= 2 ||
+        KNOWN_MULTI_WORD_SKILLS.includes(term) ||
+        knownSingle.has(term) ||
+        techShort.has(term) ||
+        /[+#.]/.test(term),
+    )
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, limit)
     .map(([term]) => term);
