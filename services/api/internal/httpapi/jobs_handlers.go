@@ -33,7 +33,7 @@ func (s *Server) handleListPublicJobs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	clauses := []string{"is_active = true", "source <> 'user_paste'"}
+	clauses := []string{"is_active = true", "status = 'live'", "source <> 'user_paste'"}
 	args := []any{}
 	if q != "" {
 		args = append(args, q)
@@ -106,6 +106,7 @@ func (s *Server) handleListPublicJobs(w http.ResponseWriter, r *http.Request) {
 		out = append(out, l)
 	}
 
+	w.Header().Set("Cache-Control", "public, max-age=60")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"mode": "postgres",
 		"jobs": out,

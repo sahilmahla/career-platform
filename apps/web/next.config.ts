@@ -12,6 +12,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Portable standalone build: deploy anywhere (Docker, VPS, Coolify, Fly.io).
   output: "standalone",
+  compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
   async redirects() {

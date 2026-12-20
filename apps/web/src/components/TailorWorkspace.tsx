@@ -445,6 +445,53 @@ export function TailorWorkspace() {
               );
             })}
           </div>
+
+          {/* Deterministic Honest Cover Note (zero AI API calls, strictly grounded in real resume lines) */}
+          {(() => {
+            const matched = result.analysis.matchedKeywords.slice(0, 5);
+            const firstBullet = result.diffs
+              .filter((d) => decisions[d.sourceFactId] !== "rejected")
+              .map((d) => editedText[d.sourceFactId] ?? d.proposed)[0];
+            const draft = [
+              "Hi Hiring Team,",
+              "",
+              `I am applying for this role based on hands-on experience with ${matched.length > 0 ? matched.join(", ") : "the core skills listed in the job description"}.`,
+              firstBullet ? `\nOne relevant highlight from my background:\n• ${firstBullet.replace(/^[-•*]\s*/, "")}` : "",
+              result.honestGaps.length > 0
+                ? `\nI am transparent about areas where I have less direct exposure (${result.honestGaps.slice(0, 3).join(", ")}) and would be glad to discuss how I ramp up quickly on adjacent tooling.`
+                : "",
+              "\nHappy to share additional code samples or architecture notes. Thank you for reviewing my application.",
+              "\nBest regards,\n[Your Name]",
+            ]
+              .filter(Boolean)
+              .join("\n");
+
+            return (
+              <section className="panel space-y-3 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-2xl text-[#111110]">Honest cover note &amp; outreach draft</h2>
+                    <p className="text-xs text-[#5c5c57]">
+                      Built strictly from your verified resume lines and matched skills — zero invented claims.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(draft);
+                      setNotice("Copied cover note to clipboard.");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> Copy note
+                  </button>
+                </div>
+                <pre className="whitespace-pre-wrap rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-4 font-sans text-[13px] leading-relaxed text-[#111110]">
+                  {draft}
+                </pre>
+              </section>
+            );
+          })()}
         </div>
       )}
     </div>

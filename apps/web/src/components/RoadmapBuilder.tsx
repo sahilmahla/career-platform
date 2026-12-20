@@ -428,6 +428,22 @@ export function RoadmapBuilder() {
                 </span>
               ))}
             </div>
+            {(() => {
+              const nextTopic =
+                allFlatTopics.find((t) => getTopicProgress(state, t.id).status === "learning") ??
+                allFlatTopics.find((t) => t.priority === "core" && getTopicProgress(state, t.id).status === "not_started") ??
+                allFlatTopics.find((t) => getTopicProgress(state, t.id).status === "not_started");
+              if (!nextTopic) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setActiveTopicId(nextTopic.id)}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-[#163a2e]/30 bg-[#eef3f0] px-3 py-1.5 text-xs font-medium text-[#163a2e] hover:bg-[#e1ebe5]"
+                >
+                  Continue: {nextTopic.title} (~{nextTopic.estHours}h) →
+                </button>
+              );
+            })()}
           </div>
 
           {/* Pace calculator & KPI box */}

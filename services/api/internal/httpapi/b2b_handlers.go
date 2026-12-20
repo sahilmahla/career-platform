@@ -525,6 +525,10 @@ func (s *Server) handleEnqueueShortlistBatch(w http.ResponseWriter, r *http.Requ
 		writeError(w, r, http.StatusBadRequest, "validation_error", "Provide roleTitle, jobDescription, and at least 1 candidate.")
 		return
 	}
+	if len(req.Candidates) > 200 {
+		writeError(w, r, http.StatusBadRequest, "too_many_candidates", "Maximum 200 candidates per async batch.")
+		return
+	}
 	if req.MustHaveSkills == nil {
 		req.MustHaveSkills = []string{}
 	}
@@ -579,4 +583,169 @@ func (s *Server) handleEnqueueShortlistBatch(w http.ResponseWriter, r *http.Requ
 		"enqueued": enqueued,
 		"status":   "queued",
 	})
+}
+
+func (s *Server) handleGetPublicCompany(w http.ResponseWriter, r *http.Request) {
+	slug := slugify(chi.URLParam(r, "slug"))
+	if slug == "" {
+		writeError(w, r, http.StatusBadRequest, "invalid_slug", "Invalid company slug.")
+		return
+	}
+	if s.pool == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"mode": "stateless", "company": nil, "jobs": []any{}})
+		return
+	}
+	var id uuid.UUID
+	var name, verification string
+	var website, location, description *string
+	err := s.pool.QueryRow(r.Context(), `
+		select id, name, website, location, description, verification_status
+		from companies where slug = $1 limit 1
+	`, slug).Scan(&id, &name, &website, &location, &description, &verification)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, r, http.StatusNotFound, "not_found", "Company not found.")
+			return
+		}
+		writeError(w, r, http.StatusInternalServerError, "internal_error", "Could not load company.")
+		return
+	}
+
+	rows, err := s.pool.Query(r.Context(), `
+		select id, slug, title, department, location, work_mode, salary_min, salary_max, salary_currency
+		from jobs
+		where company_id = $1 and is_active = true and status = 'live'
+		order by posted_at desc nulls last, created_at desc
+		limit 50
+	`, id)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "internal_error", "Could not load company roles.")
+		return
+	}
+	defer rows.Close()
+
+	type publicRole struct {
+		ID             uuid.UUID `json:"id"`
+		Slug           *string   `json:"slug"`
+		Title          string    `json:"title"`
+		Department     *string   `json:"department"`
+		Location       *string   `json:"location"`
+		WorkMode       *string   `json:"workMode"`
+		SalaryMin      *int      `json:"salaryMin"`
+		SalaryMax      *int      `json:"salaryMax"`
+		SalaryCurrency *string   `json:"salaryCurrency"`
+	}
+	roles := make([]publicRole, 0)
+	for rows.Next() {
+		var jr publicRole
+		if err := rows.Scan(&jr.ID, &jr.Slug, &jr.Title, &jr.Department, &jr.Location, &jr.WorkMode, &jr.SalaryMin, &jr.SalaryMax, &jr.SalaryCurrency); err == nil {
+			roles = append(roles, jr)
+		}
+	}
+	w.Header().Set("Cache-Control", "public, max-age=120")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"mode": "postgres",
+		"company": map[string]any{
+			"id":                 id,
+			"slug":               slug,
+			"name":               name,
+			"website":            website,
+			"location":           location,
+			"description":        description,
+			"verificationStatus": verification,
+		},
+		"jobs": roles,
+	})
+}
+
+func (s *Server) handleCompanyOverview(w http.ResponseWriter, r *http.Request) {
+	u, _ := userFromCtx(r.Context())
+	companyID, ok := s.parseCompanyID(w, r)
+	if !ok {
+		return
+	}
+	if _, allowed := s.checkCompanyAccess(r, u.ID, companyID, "viewer"); !allowed {
+		writeError(w, r, http.StatusForbidden, "forbidden", "You do not have access to this company.")
+		return
+	}
+
+	var liveJobs, pausedJobs, totalApplicants, shortlisted, interviews, batches int
+	_ = s.pool.QueryRow(r.Context(), `
+		select
+			count(*) filter (where status = 'live' and is_active = true),
+			count(*) filter (where status = 'paused')
+		from jobs where company_id = $1
+	`, companyID).Scan(&liveJobs, &pausedJobs)
+	_ = s.pool.QueryRow(r.Context(), `
+		select
+			count(*),
+			count(*) filter (where stage = 'shortlisted'),
+			count(*) filter (where stage = 'interview')
+		from job_applicants where company_id = $1
+	`, companyID).Scan(&totalApplicants, &shortlisted, &interviews)
+	_ = s.pool.QueryRow(r.Context(), `
+		select count(*) from shortlist_batches where company_id = $1
+	`, companyID).Scan(&batches)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"liveJobs":        liveJobs,
+		"pausedJobs":      pausedJobs,
+		"totalApplicants": totalApplicants,
+		"shortlisted":     shortlisted,
+		"interviews":      interviews,
+		"batchesRun":      batches,
+	})
+}
+
+func (s *Server) handleUpdateCompanyJobStatus(w http.ResponseWriter, r *http.Request) {
+	u, _ := userFromCtx(r.Context())
+	companyID, ok := s.parseCompanyID(w, r)
+	if !ok {
+		return
+	}
+	if _, allowed := s.checkCompanyAccess(r, u.ID, companyID, "recruiter"); !allowed {
+		writeError(w, r, http.StatusForbidden, "forbidden", "Recruiter or owner role required.")
+		return
+	}
+	jobID, err := uuid.Parse(chi.URLParam(r, "jobID"))
+	if err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_id", "Invalid job ID.")
+		return
+	}
+	var req struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&req); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_json", "Invalid JSON payload.")
+		return
+	}
+	allowedStatuses := map[string]bool{
+		"live": true, "paused": true, "closed": true, "expired": true,
+	}
+	if !allowedStatuses[req.Status] {
+		writeError(w, r, http.StatusBadRequest, "validation_error", "Status must be live, paused, closed, or expired.")
+		return
+	}
+	isActive := req.Status == "live"
+	tag, err := s.pool.Exec(r.Context(), `
+		update jobs set status = $3, is_active = $4, updated_at = now()
+		where id = $1 and company_id = $2
+	`, jobID, companyID, req.Status, isActive)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "internal_error", "Could not update job status.")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, r, http.StatusNotFound, "not_found", "Job not found in this company.")
+		return
+	}
+	_ = audit.Record(r.Context(), s.pool, audit.Event{
+		CompanyID:   &companyID,
+		ActorUserID: &u.ID,
+		Action:      "job.status_changed",
+		TargetType:  "job",
+		TargetID:    jobID.String(),
+		Metadata:    map[string]any{"status": req.Status},
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": req.Status, "isActive": isActive})
 }

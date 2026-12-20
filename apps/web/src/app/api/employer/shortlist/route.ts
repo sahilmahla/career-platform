@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { isDatabaseConfigured, query } from "@/lib/db";
 import { apiError } from "@/lib/http";
+import { checkRateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
 import {
   detectResumeFileKind,
   extractTextFromResumeBuffer,
@@ -30,6 +31,10 @@ const jsonBatchSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`shortlist:${clientIpFromHeaders(request.headers)}`, 15, 60_000);
+  if (!rl.allowed) {
+    return apiError("rate_limited", "Too many shortlist requests. Please wait a minute.", 429);
+  }
   const contentType = request.headers.get("content-type") ?? "";
 
   try {

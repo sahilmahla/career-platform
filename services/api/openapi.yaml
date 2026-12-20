@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Career Platform API
-  version: 0.3.0
+  version: 0.4.0
   description: Portable Go modular monolith API powering both B2C candidate tools and B2B HR recruiting workflows.
 servers:
   - url: http://127.0.0.1:8080
@@ -82,6 +82,17 @@ paths:
       summary: Create a new employer company and assign caller as owner
       responses:
         "201": { description: Created company }
+  /v1/companies/{slug}/public:
+    get:
+      summary: Public employer profile and live direct-apply roles
+      responses:
+        "200": { description: Public company profile and jobs }
+        "404": { description: Company not found }
+  /v1/companies/{companyID}/overview:
+    get:
+      summary: Employer dashboard KPIs scoped to a company (viewer+)
+      responses:
+        "200": { description: Live/paused jobs, applicants, shortlisted, interviews, and batches run }
   /v1/companies/{companyID}/jobs:
     get:
       summary: List jobs scoped to a company (viewer+)
@@ -91,6 +102,11 @@ paths:
       summary: Create a direct-apply job scoped to a company (recruiter+)
       responses:
         "201": { description: Created job }
+  /v1/companies/{companyID}/jobs/{jobID}:
+    patch:
+      summary: Transition direct job lifecycle status (live, paused, closed, expired) (recruiter+)
+      responses:
+        "200": { description: Updated status }
   /v1/companies/{companyID}/applicants:
     get:
       summary: List applicants scoped to a company ordered by match score (viewer+)

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DirectApplyForm } from "@/components/DirectApplyForm";
 import { ReportJobButton } from "@/components/ReportJobButton";
+import { brand } from "@/config/brand";
 import { isDatabaseConfigured, query } from "@/lib/db";
 import { fetchFromEnabledSources } from "@/modules/jobs/sync";
 
@@ -124,8 +125,51 @@ export default async function JobDetailPage({
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+  // Emit JobPosting structured data strictly for live direct-employer roles.
+  const jobPostingJsonLd =
+    job.applyMode === "direct"
+      ? {
+          "@context": "https://schema.org/",
+          "@type": "JobPosting",
+          title: job.title,
+          description: job.descriptionText.slice(0, 4000),
+          datePosted: job.postedAt ?? new Date().toISOString(),
+          hiringOrganization: {
+            "@type": "Organization",
+            name: job.companyName,
+            sameAs: `${brand.appUrl.replace(/\/+$/, "")}/companies/${companySlug}`,
+          },
+          ...(job.workMode === "remote"
+            ? { jobLocationType: "TELECOMMUTE" }
+            : {
+                jobLocation: {
+                  "@type": "Place",
+                  address: { "@type": "PostalAddress", addressLocality: job.location ?? "Unspecified" },
+                },
+              }),
+          ...(job.salaryMin && job.salaryMax
+            ? {
+                baseSalary: {
+                  "@type": "MonetaryAmount",
+                  currency: job.salaryCurrency ?? "USD",
+                  value: { "@type": "QuantitativeValue", minValue: job.salaryMin, maxValue: job.salaryMax, unitText: "YEAR" },
+                },
+              }
+            : {}),
+          directApply: true,
+        }
+      : null;
+
   return (
     <main className="mx-auto max-w-7xl px-5 py-10">
+      {jobPostingJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jobPostingJsonLd).replaceAll("<", "\\u003c"),
+          }}
+        />
+      )}
       <Link
         href="/jobs"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5c5c57] hover:text-[#163a2e]"

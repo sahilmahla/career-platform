@@ -42,6 +42,7 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))
+	r.Use(middleware.Compress(5))
 	r.Use(s.requestLogMiddleware)
 	r.Use(s.securityHeaders)
 	r.Use(s.corsMiddleware)
@@ -52,6 +53,7 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 	r.Route("/v1", func(v1 chi.Router) {
 		// Public read/stateless routes
 		v1.Get("/pricing", s.handlePricing)
+		v1.Get("/companies/{slug}/public", s.handleGetPublicCompany)
 		v1.Get("/jobs", s.handleListPublicJobs)
 		v1.Post("/jobs/{id}/report", s.handleReportPublicJob)
 		v1.Post("/ats/analyze", s.handleAtsAnalyze)
@@ -71,8 +73,10 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 
 			authed.Get("/companies", s.handleListCompanies)
 			authed.Post("/companies", s.handleCreateCompany)
+			authed.Get("/companies/{companyID}/overview", s.handleCompanyOverview)
 			authed.Get("/companies/{companyID}/jobs", s.handleListCompanyJobs)
 			authed.Post("/companies/{companyID}/jobs", s.handleCreateCompanyJob)
+			authed.Patch("/companies/{companyID}/jobs/{jobID}", s.handleUpdateCompanyJobStatus)
 			authed.Get("/companies/{companyID}/applicants", s.handleListCompanyApplicants)
 			authed.Patch("/companies/{companyID}/applicants/{applicantID}", s.handleUpdateApplicantStage)
 			authed.Put("/companies/{companyID}/applicants/{applicantID}/scorecard", s.handleUpsertScorecard)
@@ -174,6 +178,7 @@ func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
 	if regionCode == "" {
 		regionCode = billing.RegionForCountry(country)
 	}
+	w.Header().Set("Cache-Control", "public, max-age=300")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"detectedRegion": regionCode,
 		"selected":       billing.LookupRegion(regionCode),
@@ -259,6 +264,10 @@ func (s *Server) handleShortlistBatch(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, http.StatusBadRequest, "missing_files", "Attach at least 1 DOCX or TXT file.")
 			return
 		}
+		if len(files) > 30 {
+			writeError(w, r, http.StatusBadRequest, "too_many_files", "Maximum 30 files per shortlist batch.")
+			return
+		}
 		var results []scoring.CandidateResult
 		var parseErrors []map[string]string
 		for _, fh := range files {
@@ -320,6 +329,10 @@ func (s *Server) handleShortlistBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(strings.TrimSpace(req.JobDescription)) < 30 || len(req.Candidates) == 0 {
 		writeError(w, r, http.StatusBadRequest, "validation_error", "Provide a job description and at least 1 candidate.")
+		return
+	}
+	if len(req.Candidates) > 100 {
+		writeError(w, r, http.StatusBadRequest, "too_many_candidates", "Maximum 100 candidates per synchronous batch. Use async /v1/companies/{id}/batches for larger runs.")
 		return
 	}
 	results := make([]scoring.CandidateResult, 0, len(req.Candidates))

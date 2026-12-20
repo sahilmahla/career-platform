@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
 import { analyzeResumeAgainstJob, runAtsAuditV2 } from "@/modules/ats/analyzer";
 import {
   detectResumeFileKind,
@@ -13,6 +14,13 @@ const analyzeJsonSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`ats:${clientIpFromHeaders(request.headers)}`, 40, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: { code: "rate_limited", message: "Too many scans. Please wait a minute." } },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+    );
+  }
   const contentType = request.headers.get("content-type") ?? "";
 
   if (contentType.includes("multipart/form-data")) {

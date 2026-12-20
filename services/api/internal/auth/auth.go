@@ -80,12 +80,14 @@ func RoleAllows(memberRole, required string) bool {
 	return rank[memberRole] > 0 && rank[memberRole] >= rank[required]
 }
 
-// RateLimiter provides an in-memory fixed-window limiter for single-node deployments.
+// RateLimiter provides a memory-bounded fixed-window limiter for single-node deployments.
 type RateLimiter struct {
-	mu      sync.Mutex
-	buckets map[string]*bucket
-	limit   int
-	window  time.Duration
+	mu         sync.Mutex
+	buckets    map[string]*bucket
+	limit      int
+	window     time.Duration
+	maxBuckets int
+	lastSweep  time.Time
 }
 
 type bucket struct {
@@ -95,18 +97,36 @@ type bucket struct {
 
 func NewRateLimiter(limit int, window time.Duration) *RateLimiter {
 	return &RateLimiter{
-		buckets: make(map[string]*bucket),
-		limit:   limit,
-		window:  window,
+		buckets:    make(map[string]*bucket),
+		limit:      limit,
+		window:     window,
+		maxBuckets: 10000,
+		lastSweep:  time.Now(),
 	}
+}
+
+func (r *RateLimiter) sweepLocked(now time.Time) {
+	for k, b := range r.buckets {
+		if now.After(b.resetAt) {
+			delete(r.buckets, k)
+		}
+	}
+	r.lastSweep = now
 }
 
 func (r *RateLimiter) Allow(key string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
+	// Periodically evict expired buckets so memory stays strictly bounded under churn.
+	if now.Sub(r.lastSweep) >= r.window || len(r.buckets) >= r.maxBuckets {
+		r.sweepLocked(now)
+	}
 	b, ok := r.buckets[key]
 	if !ok || now.After(b.resetAt) {
+		if !ok && len(r.buckets) >= r.maxBuckets {
+			return false
+		}
 		r.buckets[key] = &bucket{count: 1, resetAt: now.Add(r.window)}
 		return true
 	}

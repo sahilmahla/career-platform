@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { apiError, handleRouteError } from "@/lib/http";
+import { checkRateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
 
 const registerSchema = z.object({
   email: z.string().trim().email("Enter a valid email address.").max(255),
@@ -16,6 +17,10 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`register:${clientIpFromHeaders(request.headers)}`, 8, 60_000);
+  if (!rl.allowed) {
+    return apiError("rate_limited", "Too many registration attempts. Please wait a minute.", 429);
+  }
   let body: unknown;
   try {
     body = await request.json();
