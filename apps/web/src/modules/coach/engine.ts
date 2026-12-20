@@ -2,16 +2,37 @@ import { extractJobKeywords } from "@/modules/ats/analyzer";
 import { ROLE_ROADMAPS } from "@/modules/roadmap/catalog";
 
 export type CardColumn = "todo" | "learning" | "done";
+export type CardPriority = "core" | "optional";
+
+export interface CoachSubtask {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface CoachResource {
+  title: string;
+  url: string;
+}
 
 export interface CoachCard {
   id: string;
   title: string;
   kind: "skill" | "project";
   column: CardColumn;
+  priority: CardPriority;
+  week: number;
   hours: number;
   note: string;
-  resources: Array<{ title: string; url: string }>;
   practiceTask?: string;
+  resources: CoachResource[];
+  subtasks: CoachSubtask[];
+  tags: string[];
+}
+
+export interface ChatActionChip {
+  label: string;
+  prompt: string;
 }
 
 export interface ChatMessage {
@@ -20,6 +41,8 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   changes?: string[];
+  actions?: ChatActionChip[];
+  source?: "local" | "ai";
 }
 
 export interface CoachBoard {
@@ -33,9 +56,79 @@ export interface CoachBoard {
   updatedAt: string;
 }
 
+export interface CoachOperation {
+  op: "add" | "update" | "remove" | "move" | "set_meta" | "clear";
+  cardId?: string;
+  matchTitle?: string;
+  title?: string;
+  kind?: "skill" | "project";
+  column?: CardColumn;
+  priority?: CardPriority;
+  week?: number;
+  hours?: number;
+  note?: string;
+  practiceTask?: string;
+  resources?: CoachResource[];
+  subtasks?: string[];
+  name?: string;
+  goal?: string;
+  weeklyHours?: number;
+  targetWeeks?: number | null;
+}
+
 export const COACH_STORAGE_KEY = "cp_coach_boards_v1";
 
-export function createBlankBoard(name = "My Learning Board"): CoachBoard {
+/**
+ * Ensures boards saved under earlier shapes load cleanly with week numbers,
+ * priorities, subtasks, and tags intact.
+ */
+export function normalizeBoard(raw: Partial<CoachBoard>): CoachBoard {
+  const weeklyHours = Math.max(1, Math.min(60, Number(raw.weeklyHours) || 8));
+  const cards: CoachCard[] = Array.isArray(raw.cards)
+    ? raw.cards.map((c, idx) => ({
+        id: typeof c.id === "string" && c.id ? c.id : makeCardId(idx),
+        title: typeof c.title === "string" ? c.title : "Untitled card",
+        kind: c.kind === "project" ? "project" : "skill",
+        column: c.column === "learning" || c.column === "done" ? c.column : "todo",
+        priority: c.priority === "optional" ? "optional" : "core",
+        week: Number.isFinite(Number(c.week)) && Number(c.week) >= 1 ? Math.floor(Number(c.week)) : 1,
+        hours: Math.max(1, Math.min(120, Number(c.hours) || 4)),
+        note: typeof c.note === "string" ? c.note : "",
+        practiceTask: typeof c.practiceTask === "string" ? c.practiceTask : undefined,
+        resources: Array.isArray(c.resources)
+          ? c.resources
+              .filter((r) => r && typeof r.title === "string" && typeof r.url === "string")
+              .map((r) => ({ title: r.title, url: r.url }))
+          : [],
+        subtasks: Array.isArray(c.subtasks)
+          ? c.subtasks
+              .filter((s) => s && typeof s.text === "string")
+              .map((s, sIdx) => ({
+                id: typeof s.id === "string" && s.id ? s.id : `st-${idx}-${sIdx}`,
+                text: s.text,
+                done: Boolean(s.done),
+              }))
+          : [],
+        tags: Array.isArray(c.tags) ? c.tags.filter((t) => typeof t === "string") : [],
+      }))
+    : [];
+
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id : `board-${Date.now()}`,
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "My Plan",
+    goal: typeof raw.goal === "string" ? raw.goal : "",
+    weeklyHours,
+    targetWeeks:
+      raw.targetWeeks && Number.isFinite(Number(raw.targetWeeks)) && Number(raw.targetWeeks) >= 1
+        ? Math.floor(Number(raw.targetWeeks))
+        : null,
+    cards,
+    messages: Array.isArray(raw.messages) ? raw.messages : [],
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
+  };
+}
+
+export function createBlankBoard(name = "My Plan"): CoachBoard {
   return {
     id: `board-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name,
@@ -48,14 +141,92 @@ export function createBlankBoard(name = "My Learning Board"): CoachBoard {
   };
 }
 
+function makeCardId(seed?: number): string {
+  return `card-${Date.now()}-${seed ?? ""}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * Synonyms so phrases like "I already know Python" match cards such as
+ * "Deep Mastery of One Backend Language", and "k8s" matches Kubernetes.
+ */
+const SKILL_ALIASES: Record<string, string[]> = {
+  python: ["python", "backend language", "one backend language", "programming fundamentals", "fastapi", "django", "flask"],
+  go: ["go", "golang", "backend language", "one backend language"],
+  golang: ["golang", "go", "backend language", "one backend language"],
+  java: ["java", "spring", "backend language", "one backend language"],
+  node: ["node", "node.js", "nodejs", "backend language", "one backend language", "javascript", "express"],
+  nodejs: ["nodejs", "node.js", "node", "backend language", "one backend language"],
+  javascript: ["javascript", "js", "typescript", "frontend", "dom"],
+  typescript: ["typescript", "ts", "javascript", "frontend"],
+  rust: ["rust", "systems programming", "backend language", "one backend language"],
+  sql: ["sql", "relational", "postgres", "postgresql", "mysql", "database", "query"],
+  postgres: ["postgres", "postgresql", "sql", "relational", "database"],
+  postgresql: ["postgresql", "postgres", "sql", "relational", "database"],
+  mysql: ["mysql", "sql", "relational", "database"],
+  redis: ["redis", "caching", "cache", "in-memory"],
+  docker: ["docker", "container", "dockerfile", "compose"],
+  kubernetes: ["kubernetes", "k8s", "helm", "orchestration"],
+  k8s: ["k8s", "kubernetes", "helm", "orchestration"],
+  git: ["git", "version control", "code hygiene", "github"],
+  linux: ["linux", "unix", "shell", "bash", "processes", "threads"],
+  http: ["http", "rest", "api", "dns", "tls", "tcp"],
+  rest: ["rest", "http", "openapi", "api"],
+  grpc: ["grpc", "protobuf", "rpc"],
+  aws: ["aws", "cloud", "ec2", "s3", "iam", "lambda"],
+  gcp: ["gcp", "cloud", "bigquery"],
+  azure: ["azure", "cloud"],
+  terraform: ["terraform", "opentofu", "iac", "infrastructure as code"],
+  opentofu: ["opentofu", "terraform", "iac", "infrastructure as code"],
+  react: ["react", "next.js", "nextjs", "frontend", "component", "hooks"],
+  nextjs: ["next.js", "nextjs", "react", "ssr", "frontend"],
+  css: ["css", "tailwind", "styling", "layout", "responsive"],
+  tailwind: ["tailwind", "css", "styling"],
+  html: ["html", "semantic", "accessibility", "a11y"],
+  auth: ["auth", "authentication", "oauth", "jwt", "rbac", "sessions"],
+  oauth: ["oauth", "authentication", "auth", "sso", "oidc"],
+  testing: ["testing", "unit test", "integration test", "pytest", "playwright", "qa"],
+  cicd: ["ci/cd", "ci", "cd", "github actions", "pipeline"],
+  "ci/cd": ["ci/cd", "github actions", "pipeline", "automation"],
+  llm: ["llm", "ai", "transformers", "prompt", "rag", "agent"],
+  rag: ["rag", "retrieval", "embedding", "vector"],
+  kafka: ["kafka", "queue", "messaging", "event-driven", "broker"],
+  security: ["security", "owasp", "appsec", "threat", "vulnerability"],
+  "system design": ["system design", "scalability", "architecture", "distributed"],
+};
+
+function expandAliases(term: string): string[] {
+  const clean = term.toLowerCase().trim();
+  const base = SKILL_ALIASES[clean] ?? [];
+  return [...new Set([clean, ...base])].filter((t) => t.length >= 2);
+}
+
+function cardMatchesTerm(card: CoachCard, rawTerm: string): boolean {
+  const term = rawTerm.toLowerCase().trim();
+  if (!term) return false;
+  const hay = `${card.title} ${card.note} ${card.tags.join(" ")}`.toLowerCase();
+  const candidates = expandAliases(term);
+  for (const c of candidates) {
+    // Use word boundary for short tokens (<= 3 chars) so "go" doesn't match "algorithm".
+    if (c.length <= 3) {
+      const re = new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+      if (re.test(hay)) return true;
+    } else if (hay.includes(c)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 interface KnowledgeTopic {
   title: string;
   summary: string;
   hours: number;
   practiceTask: string;
-  resources: Array<{ title: string; url: string }>;
+  resources: CoachResource[];
   roleSlug: string;
   phaseNumber: number;
+  priority: CardPriority;
+  concepts: string[];
 }
 
 function getKnowledgePool(): KnowledgeTopic[] {
@@ -71,6 +242,8 @@ function getKnowledgePool(): KnowledgeTopic[] {
           resources: t.resources.slice(0, 3).map((res) => ({ title: res.title, url: res.url })),
           roleSlug: r.slug,
           phaseNumber: p.number,
+          priority: t.priority === "core" ? "core" : "optional",
+          concepts: t.subtopics.slice(0, 4),
         });
       }
     }
@@ -103,42 +276,70 @@ function findResourcesForTerm(term: string): {
   hours: number;
   note: string;
   practiceTask?: string;
-  resources: Array<{ title: string; url: string }>;
+  resources: CoachResource[];
+  subtasks: CoachSubtask[];
 } {
   const q = term.toLowerCase().trim();
   const pool = getKnowledgePool();
-  const match = pool.find(
-    (t) => t.title.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q),
-  );
+  const match = pool.find((t) => {
+    const hay = `${t.title} ${t.summary}`.toLowerCase();
+    return expandAliases(q).some((alias) =>
+      alias.length <= 3
+        ? new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(hay)
+        : hay.includes(alias),
+    );
+  });
   if (match) {
+    const cleanTitle = term.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
+    const hasTerm = match.title.toLowerCase().includes(q);
     return {
-      title: match.title,
+      title: hasTerm ? match.title : `${cleanTitle}: ${match.title}`,
       hours: match.hours,
       note: match.summary,
       practiceTask: match.practiceTask,
       resources: match.resources,
+      subtasks: match.concepts.slice(0, 3).map((c, i) => ({
+        id: `st-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+        text: c,
+        done: false,
+      })),
     };
   }
+  const cleanTitle = term.trim().replace(/\b\w/g, (ch) => ch.toUpperCase());
   return {
-    title: term.trim(),
+    title: cleanTitle,
     hours: 6,
-    note: `Learn core concepts, common pitfalls, and build one small example using ${term.trim()}.`,
+    note: `Learn core concepts, common failure modes, and apply ${term.trim()} in one small working example.`,
+    practiceTask: `Build a minimal runnable example demonstrating ${term.trim()} and write 3 bullet notes on trade-offs.`,
     resources: [],
+    subtasks: [
+      { id: `st-${Date.now()}-0`, text: `Read official docs / quickstart for ${term.trim()}`, done: false },
+      { id: `st-${Date.now()}-1`, text: `Build one small hands-on example`, done: false },
+      { id: `st-${Date.now()}-2`, text: `Summarize 3 pitfalls or trade-offs`, done: false },
+    ],
   };
 }
 
 function parseListItems(raw: string): string[] {
   return raw
-    .split(/\s*(?:,|;|\/|\band\b|\n)+\s*/i)
-    .map((s) => s.replace(/[.!?]+$/, "").trim())
+    .split(/\s*(?:,|;|\/|\band\b|\+|&|\n)+\s*/i)
+    .map((s) => s.replace(/[.!?]+$/, "").replace(/^(?:a|an|the|some|basic|basics of|bit of)\s+/i, "").trim())
     .filter((s) => s.length >= 2 && s.length <= 60);
 }
 
 function parseHoursPerWeek(text: string): number | null {
   const m = text.match(/\b(\d{1,2})\s*(?:h|hr|hrs|hours?)\s*(?:\/|per|a|each)?\s*(?:wk|week)\b/i);
-  if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 1 && n <= 60 ? n : null;
+  if (m) {
+    const n = Number(m[1]);
+    return n >= 1 && n <= 60 ? n : null;
+  }
+  const perDay = text.match(/\b(\d{1,2})\s*(?:h|hr|hrs|hours?)\s*(?:\/|per|a|every)?\s*day\b/i);
+  if (perDay) {
+    const n = Math.min(60, Number(perDay[1]) * 5);
+    return n >= 1 ? n : null;
+  }
+  if (/\b(?:only|just)\s+(?:(?:on|have|free(?:\s+on)?)\s+)?weekends?\b/i.test(text)) return 6;
+  return null;
 }
 
 function parseTargetWeeks(text: string): number | null {
@@ -155,40 +356,409 @@ function parseTargetWeeks(text: string): number | null {
   return null;
 }
 
-function makeCardId(): string {
-  return `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+/**
+ * Re-assigns sequential week numbers across non-done cards based on weeklyHours.
+ * Completed cards keep their recorded week so progress history stays intact.
+ */
+export function autoScheduleWeeks(cards: CoachCard[], weeklyHours: number): CoachCard[] {
+  const cap = Math.max(1, weeklyHours);
+  const doneCards = cards.filter((c) => c.column === "done");
+  const active = [
+    ...cards.filter((c) => c.column === "learning"),
+    ...cards.filter((c) => c.column === "todo"),
+  ];
+
+  let week = 1;
+  let used = 0;
+  const scheduledActive = active.map((c) => {
+    // Move to next week if this card would blow past the weekly cap by more than 25%
+    // (always allow at least one card per week so large cards don't deadlock).
+    if (used > 0 && used + c.hours > cap * 1.25) {
+      week += 1;
+      used = 0;
+    }
+    const assignedWeek = week;
+    used += c.hours;
+    if (used >= cap) {
+      week += 1;
+      used = 0;
+    }
+    return { ...c, week: assignedWeek };
+  });
+
+  const weekMap = new Map(scheduledActive.map((c) => [c.id, c.week]));
+  return cards.map((c) => {
+    if (c.column === "done") return c;
+    return { ...c, week: weekMap.get(c.id) ?? c.week };
+  });
+}
+
+export function getBoardStats(board: CoachBoard) {
+  const doneCards = board.cards.filter((c) => c.column === "done");
+  const learningCards = board.cards.filter((c) => c.column === "learning");
+  const todoCards = board.cards.filter((c) => c.column === "todo");
+  const remainingHours = [...learningCards, ...todoCards].reduce((a, c) => a + c.hours, 0);
+  const totalHours = board.cards.reduce((a, c) => a + c.hours, 0);
+  const estimatedWeeks =
+    remainingHours > 0 ? Math.max(1, Math.ceil(remainingHours / Math.max(1, board.weeklyHours))) : 0;
+  const budgetHours = board.targetWeeks ? board.targetWeeks * board.weeklyHours : null;
+  const overBudgetHours = budgetHours !== null ? Math.max(0, remainingHours - budgetHours) : 0;
+  const maxWeek = board.cards.reduce((m, c) => Math.max(m, c.week || 1), 1);
+
+  return {
+    total: board.cards.length,
+    done: doneCards.length,
+    learning: learningCards.length,
+    todo: todoCards.length,
+    remainingHours,
+    totalHours,
+    estimatedWeeks,
+    budgetHours,
+    overBudgetHours,
+    maxWeek,
+    progressPct: board.cards.length > 0 ? Math.round((doneCards.length / board.cards.length) * 100) : 0,
+  };
+}
+
+/**
+ * Generates a compact, realistic custom milestone plan when the user names a
+ * topic outside our built-in engineering role catalog (e.g. "Rust async",
+ * "System design interviews", "Financial modeling").
+ */
+function buildCustomTopicCards(topic: string, weeklyHours: number, targetWeeks: number | null): CoachCard[] {
+  const clean = topic.trim().replace(/[.!?]+$/, "");
+  const budget = targetWeeks ? targetWeeks * weeklyHours : weeklyHours * 4;
+  const templates: Array<{ title: string; kind: "skill" | "project"; ratio: number; priority: CardPriority; note: string; steps: string[] }> = [
+    {
+      title: `${clean}: Foundations & Mental Model`,
+      kind: "skill",
+      ratio: 0.2,
+      priority: "core",
+      note: `Map the core vocabulary, tooling, and first-principles model behind ${clean}.`,
+      steps: ["Set up a clean working environment", "Read the canonical getting-started guide", "Write a 1-page cheat sheet"],
+    },
+    {
+      title: `${clean}: Core Patterns & Workflows`,
+      kind: "skill",
+      ratio: 0.25,
+      priority: "core",
+      note: `Practice the 20% of ${clean} patterns you will use 80% of the time in real work.`,
+      steps: ["Work through 3 small focused exercises", "Compare two common approaches", "Note common mistakes to avoid"],
+    },
+    {
+      title: `Project: Minimal ${clean} Build`,
+      kind: "project",
+      ratio: 0.25,
+      priority: "core",
+      note: `Ship one real, end-to-end mini project using ${clean} instead of watching more tutorials.`,
+      steps: ["Define a 1-sentence scope", "Build and test the core happy path", "Document how to run it"],
+    },
+    {
+      title: `${clean}: Edge Cases, Debugging & Quality`,
+      kind: "skill",
+      ratio: 0.15,
+      priority: "optional",
+      note: `Harden your mental model with error handling, testing, and performance trade-offs.`,
+      steps: ["Add tests or checks for failure cases", "Benchmark or inspect bottlenecks", "Refactor rough edges"],
+    },
+    {
+      title: `${clean}: Synthesis & Interview Readiness`,
+      kind: "project",
+      ratio: 0.15,
+      priority: "optional",
+      note: `Be able to explain ${clean} trade-offs clearly without notes.`,
+      steps: ["Explain the project architecture out loud in 3 minutes", "Answer 5 typical interview/review questions", "Publish summary notes"],
+    },
+  ];
+
+  const picked: CoachCard[] = [];
+  let sum = 0;
+  for (const tpl of templates) {
+    const hrs = Math.max(2, Math.round(budget * tpl.ratio));
+    if (targetWeeks && picked.length >= 3 && sum + hrs > budget * 1.1) continue;
+    picked.push({
+      id: makeCardId(picked.length),
+      title: tpl.title,
+      kind: tpl.kind,
+      column: "todo",
+      priority: tpl.priority,
+      week: 1,
+      hours: hrs,
+      note: tpl.note,
+      practiceTask: tpl.steps[1],
+      resources: [],
+      subtasks: tpl.steps.map((text, i) => ({
+        id: `st-${Date.now()}-${picked.length}-${i}`,
+        text,
+        done: false,
+      })),
+      tags: [clean.toLowerCase()],
+    });
+    sum += hrs;
+  }
+  return autoScheduleWeeks(picked, weeklyHours);
+}
+
+/**
+ * Fits active cards to an hour budget by trimming optional cards first,
+ * then compressing or deferring the lowest-priority tail cards.
+ */
+function trimCardsToBudget(
+  cards: CoachCard[],
+  budgetHours: number,
+): { kept: CoachCard[]; dropped: CoachCard[]; compressed: number } {
+  const done = cards.filter((c) => c.column === "done");
+  const learning = cards.filter((c) => c.column === "learning");
+  const todoCore = cards.filter((c) => c.column === "todo" && c.priority === "core");
+  const todoOpt = cards.filter((c) => c.column === "todo" && c.priority === "optional");
+
+  let rem = [...learning, ...todoCore, ...todoOpt].reduce((a, c) => a + c.hours, 0);
+  const dropped: CoachCard[] = [];
+  let pool = [...learning, ...todoCore, ...todoOpt];
+
+  // Step 1: Drop optional todo cards from the end.
+  for (let i = todoOpt.length - 1; i >= 0 && rem > budgetHours; i--) {
+    const target = todoOpt[i]!;
+    pool = pool.filter((c) => c.id !== target.id);
+    dropped.push(target);
+    rem -= target.hours;
+  }
+
+  // Step 2: Lightly scope-box remaining cards down (up to -25%, min 3h) before dropping core topics.
+  let compressed = 0;
+  if (rem > budgetHours) {
+    pool = pool.map((c) => {
+      if (rem <= budgetHours || c.hours <= 4) return c;
+      const reduced = Math.max(3, Math.round(c.hours * 0.75));
+      if (reduced < c.hours) {
+        rem -= c.hours - reduced;
+        compressed += 1;
+        return { ...c, hours: reduced };
+      }
+      return c;
+    });
+  }
+
+  // Step 3: If still over budget, defer trailing non-project todo core cards until it fits.
+  for (let i = pool.length - 1; i >= 0 && rem > budgetHours && pool.length > 2; i--) {
+    const c = pool[i]!;
+    if (c.column === "learning") continue;
+    pool.splice(i, 1);
+    dropped.push(c);
+    rem -= c.hours;
+  }
+
+  return { kept: [...done, ...pool], dropped, compressed };
 }
 
 export function exportBoardMarkdown(board: CoachBoard): string {
-  const totalHours = board.cards.filter((c) => c.column !== "done").reduce((a, c) => a + c.hours, 0);
+  const stats = getBoardStats(board);
   const lines = [
     `# ${board.name}`,
     board.goal ? `\n> Goal: ${board.goal}` : "",
-    `\n- Pace: ${board.weeklyHours}h/week · ~${totalHours}h remaining (~${Math.max(0, Math.ceil(totalHours / Math.max(1, board.weeklyHours)))} wks)`,
+    `\n- Pace: ${board.weeklyHours}h/week${board.targetWeeks ? ` · Target: ${board.targetWeeks} weeks (${stats.budgetHours}h budget)` : ""}`,
+    `- Remaining: ~${stats.remainingHours}h (~${stats.estimatedWeeks} wks) · Completed: ${stats.done}/${stats.total}`,
     "",
   ];
-  for (const [col, heading] of [
-    ["learning", "In Progress"],
-    ["todo", "Up Next"],
-    ["done", "Done"],
-  ] as const) {
-    const subset = board.cards.filter((c) => c.column === col);
-    if (subset.length === 0) continue;
-    lines.push(`## ${heading} (${subset.length})`, "");
-    for (const c of subset) {
-      const box = col === "done" ? "[x]" : "[ ]";
-      lines.push(`- ${box} **${c.title}** (${c.hours}h${c.kind === "project" ? ", project" : ""})`);
-      if (c.note) lines.push(`  - ${c.note}`);
-      for (const r of c.resources) lines.push(`  - [${r.title}](${r.url})`);
+
+  const active = board.cards.filter((c) => c.column !== "done");
+  if (active.length > 0) {
+    const weeks = [...new Set(active.map((c) => c.week))].sort((a, b) => a - b);
+    lines.push("## Weekly Plan", "");
+    for (const w of weeks) {
+      const weekCards = active.filter((c) => c.week === w);
+      const wHours = weekCards.reduce((a, c) => a + c.hours, 0);
+      lines.push(`### Week ${w} (${wHours}h)`, "");
+      for (const c of weekCards) {
+        lines.push(`- [ ] **${c.title}** (${c.hours}h · ${c.column === "learning" ? "In Progress" : "Up Next"}${c.kind === "project" ? " · Project" : ""})`);
+        if (c.note) lines.push(`  - ${c.note}`);
+        for (const st of c.subtasks) lines.push(`  - [${st.done ? "x" : " "}] ${st.text}`);
+        for (const r of c.resources) lines.push(`  - [${r.title}](${r.url})`);
+      }
+      lines.push("");
+    }
+  }
+
+  const done = board.cards.filter((c) => c.column === "done");
+  if (done.length > 0) {
+    lines.push(`## Completed (${done.length})`, "");
+    for (const c of done) {
+      lines.push(`- [x] **${c.title}**`);
     }
     lines.push("");
   }
+
   return lines.join("\n").trim() + "\n";
 }
 
 /**
- * Deterministic natural-language command engine that updates a user's personal
- * learning board immediately with zero external LLM spend.
+ * Safely applies structured operations returned by an optional connected AI model.
+ */
+export function applyCoachOperations(
+  board: CoachBoard,
+  ops: CoachOperation[],
+  userText: string,
+  reply: string,
+): { board: CoachBoard; changes: string[] } {
+  const now = new Date().toISOString();
+  let cards = board.cards.map((c) => ({
+    ...c,
+    resources: [...c.resources],
+    subtasks: [...c.subtasks],
+    tags: [...c.tags],
+  }));
+  let name = board.name;
+  let goal = board.goal;
+  let weeklyHours = board.weeklyHours;
+  let targetWeeks = board.targetWeeks;
+  const changes: string[] = [];
+
+  const findIndex = (op: CoachOperation): number => {
+    if (op.cardId) {
+      const idx = cards.findIndex((c) => c.id === op.cardId);
+      if (idx >= 0) return idx;
+    }
+    if (op.matchTitle) {
+      const q = op.matchTitle.toLowerCase().trim();
+      const idx = cards.findIndex(
+        (c) => c.title.toLowerCase().includes(q) || cardMatchesTerm(c, q),
+      );
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  };
+
+  for (const op of ops) {
+    if (op.op === "clear") {
+      cards = [];
+      changes.push("Cleared board");
+      continue;
+    }
+    if (op.op === "set_meta") {
+      if (typeof op.name === "string" && op.name.trim()) {
+        name = op.name.trim().slice(0, 60);
+        changes.push(`Renamed → ${name}`);
+      }
+      if (typeof op.goal === "string") goal = op.goal.trim().slice(0, 240);
+      if (typeof op.weeklyHours === "number" && op.weeklyHours >= 1 && op.weeklyHours <= 60) {
+        weeklyHours = Math.round(op.weeklyHours);
+        changes.push(`Pace → ${weeklyHours}h/wk`);
+      }
+      if (op.targetWeeks === null || (typeof op.targetWeeks === "number" && op.targetWeeks >= 1 && op.targetWeeks <= 104)) {
+        targetWeeks = op.targetWeeks === null ? null : Math.round(op.targetWeeks);
+        changes.push(targetWeeks ? `Target → ${targetWeeks} wks` : "Cleared target weeks");
+      }
+      continue;
+    }
+    if (op.op === "add" && op.title?.trim()) {
+      const title = op.title.trim().slice(0, 90);
+      const exists = cards.some((c) => c.title.toLowerCase() === title.toLowerCase());
+      if (exists) continue;
+      cards.push({
+        id: makeCardId(cards.length),
+        title,
+        kind: op.kind === "project" ? "project" : "skill",
+        column: op.column === "learning" || op.column === "done" ? op.column : "todo",
+        priority: op.priority === "optional" ? "optional" : "core",
+        week: typeof op.week === "number" && op.week >= 1 ? Math.round(op.week) : 1,
+        hours: Math.max(1, Math.min(80, Math.round(op.hours ?? 6))),
+        note: (op.note ?? "").slice(0, 400),
+        practiceTask: op.practiceTask?.slice(0, 300),
+        resources: Array.isArray(op.resources)
+          ? op.resources
+              .filter((r) => r && typeof r.title === "string" && /^https?:\/\//i.test(r.url))
+              .slice(0, 4)
+          : [],
+        subtasks: Array.isArray(op.subtasks)
+          ? op.subtasks.slice(0, 6).map((t, i) => ({
+              id: `st-${Date.now()}-${cards.length}-${i}`,
+              text: String(t).slice(0, 140),
+              done: false,
+            }))
+          : [],
+        tags: [],
+      });
+      changes.push(`Added "${title}"`);
+      continue;
+    }
+    if (op.op === "remove") {
+      const idx = findIndex(op);
+      if (idx >= 0) {
+        const [removed] = cards.splice(idx, 1);
+        changes.push(`Removed "${removed!.title}"`);
+      }
+      continue;
+    }
+    if (op.op === "move") {
+      const idx = findIndex(op);
+      if (idx >= 0) {
+        const card = cards[idx]!;
+        if (op.column === "todo" || op.column === "learning" || op.column === "done") {
+          card.column = op.column;
+          changes.push(`Moved "${card.title}" → ${colLabel(op.column)}`);
+        }
+        if (typeof op.week === "number" && op.week >= 1 && op.week <= 52) {
+          card.week = Math.round(op.week);
+        }
+      }
+      continue;
+    }
+    if (op.op === "update") {
+      const idx = findIndex(op);
+      if (idx >= 0) {
+        const card = cards[idx]!;
+        if (op.title?.trim()) card.title = op.title.trim().slice(0, 90);
+        if (typeof op.hours === "number" && op.hours >= 1 && op.hours <= 80) card.hours = Math.round(op.hours);
+        if (op.priority === "core" || op.priority === "optional") card.priority = op.priority;
+        if (typeof op.note === "string") card.note = op.note.slice(0, 400);
+        if (typeof op.practiceTask === "string") card.practiceTask = op.practiceTask.slice(0, 300);
+        if (op.column === "todo" || op.column === "learning" || op.column === "done") card.column = op.column;
+        if (typeof op.week === "number" && op.week >= 1 && op.week <= 52) card.week = Math.round(op.week);
+        if (Array.isArray(op.subtasks)) {
+          card.subtasks = op.subtasks.slice(0, 6).map((t, i) => ({
+            id: `st-${Date.now()}-${idx}-${i}`,
+            text: String(t).slice(0, 140),
+            done: false,
+          }));
+        }
+        changes.push(`Updated "${card.title}"`);
+      }
+    }
+  }
+
+  // Only re-schedule automatically if operations did not explicitly target a week.
+  const explicitWeeks = ops.some((o) => typeof o.week === "number");
+  if (!explicitWeeks && changes.length > 0) {
+    cards = autoScheduleWeeks(cards, weeklyHours);
+  }
+
+  return {
+    board: {
+      ...board,
+      name,
+      goal,
+      weeklyHours,
+      targetWeeks,
+      cards,
+      messages: [
+        ...board.messages,
+        { id: `m-${Date.now()}-u`, role: "user" as const, text: userText, timestamp: now },
+        { id: `m-${Date.now()}-c`, role: "coach" as const, text: reply, timestamp: now, changes, source: "ai" as const },
+      ].slice(-80),
+      updatedAt: now,
+    },
+    changes,
+  };
+}
+
+function colLabel(col: CardColumn): string {
+  return col === "done" ? "Done" : col === "learning" ? "Learning" : "Up Next";
+}
+
+/**
+ * Budget-aware local planning engine. Strictly respects target weeks, weekly
+ * hours, and already-known skills via synonym matching, schedules every card
+ * onto Week 1..N, and never blindly turns conversational sentences into cards.
  */
 export function applyCoachPrompt(
   board: CoachBoard,
@@ -198,7 +768,12 @@ export function applyCoachPrompt(
   const lower = raw.toLowerCase();
   const now = new Date().toISOString();
 
-  let cards = board.cards.map((c) => ({ ...c, resources: [...c.resources] }));
+  let cards = board.cards.map((c) => ({
+    ...c,
+    resources: [...c.resources],
+    subtasks: [...c.subtasks],
+    tags: [...c.tags],
+  }));
   let goal = board.goal;
   let weeklyHours = board.weeklyHours;
   let targetWeeks = board.targetWeeks;
@@ -209,156 +784,358 @@ export function applyCoachPrompt(
   const weeksHit = parseTargetWeeks(raw);
 
   // 1. Clear / reset board
-  if (/^(clear|reset|wipe|empty)\b.*(board|plan|everything|all)?/i.test(raw) && !/add|build|create|want/.test(lower)) {
-    const reply = "Cleared your board. Describe what you want to learn next, or add cards directly.";
-    return {
-      board: {
-        ...board,
-        cards: [],
-        goal: "",
-        targetWeeks: null,
-        messages: [
-          ...board.messages,
-          { id: `m-${Date.now()}-u`, role: "user", text: raw, timestamp: now },
-          { id: `m-${Date.now()}-c`, role: "coach", text: reply, timestamp: now, changes: ["Cleared board"] },
-        ],
-        updatedAt: now,
-      },
-      reply,
-      changes: ["Cleared board"],
-    };
+  if (/^(clear|reset|wipe|empty)\b.*(board|plan|everything|all)?$/i.test(raw)) {
+    return finalize(
+      board,
+      { name, goal: "", weeklyHours, targetWeeks: null, cards: [] },
+      raw,
+      "Cleared your board. Describe your goal, paste a job description, or add cards manually whenever you're ready.",
+      ["Cleared board"],
+      now,
+      [
+        { label: "Backend in 10 wks", prompt: "I want to become a backend engineer in 10 weeks, 8h/week, I already know Python" },
+        { label: "AI engineer plan", prompt: "Build me a 6 week plan for AI engineer, 8h/week" },
+      ],
+    );
   }
 
-  // 2. What should I do next / status summary
-  if (/^(what('?s| should i do)? next|status|summary|progress|how am i doing)\??$/i.test(lower)) {
-    const todo = cards.filter((c) => c.column === "todo");
+  // 2. Rename board
+  const renameMatch = raw.match(/^\s*rename\s+(?:this\s+|my\s+)?(?:board|plan)\s+(?:to|as)\s+["']?(.+?)["']?$/i);
+  if (renameMatch?.[1]) {
+    name = renameMatch[1].trim().slice(0, 60);
+    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, `Renamed board to "${name}".`, [`Renamed → ${name}`], now);
+  }
+
+  // 3. Status / summary / this week / next step
+  if (/\b(what('?s| should i do)?\s+(next|today)|status|summary|progress|this week('?s plan)?|how am i doing|show schedule|week by week)\b/i.test(lower) && raw.length < 70) {
+    if (cards.length === 0) {
+      return finalize(
+        board,
+        { name, goal, weeklyHours, targetWeeks, cards },
+        raw,
+        "Your board is empty right now. Tell me a target role or topic with your weekly hours, or paste a job description.",
+        [],
+        now,
+      );
+    }
+    const stats = getBoardStats({ ...board, cards, weeklyHours, targetWeeks });
     const learning = cards.filter((c) => c.column === "learning");
-    const done = cards.filter((c) => c.column === "done");
-    const remHours = [...todo, ...learning].reduce((a, c) => a + c.hours, 0);
-    const estWks = remHours > 0 ? Math.max(1, Math.ceil(remHours / Math.max(1, weeklyHours))) : 0;
-    const nextCard = learning[0] ?? todo[0];
+    const todo = cards.filter((c) => c.column === "todo").sort((a, b) => a.week - b.week);
+    const activeWeek = learning[0]?.week ?? todo[0]?.week ?? 1;
+    const weekCards = cards.filter((c) => c.column !== "done" && c.week === activeWeek);
+    const weekHours = weekCards.reduce((a, c) => a + c.hours, 0);
+    const list = weekCards.slice(0, 4).map((c) => `• ${c.title} (${c.hours}h)`).join("\n");
     const reply =
-      cards.length === 0
-        ? "Your board is empty right now. Tell me your target role or paste a job description, and I'll draft a focused board for you."
-        : `You have ${done.length} done, ${learning.length} in progress, and ${todo.length} up next (~${remHours}h left, ~${estWks} wks at ${weeklyHours}h/wk).${
-            nextCard ? ` Best next step: "${nextCard.title}" (${nextCard.hours}h).` : " Everything on this board is done!"
-          }`;
-    return {
-      board: {
-        ...board,
-        messages: [
-          ...board.messages,
-          { id: `m-${Date.now()}-u`, role: "user", text: raw, timestamp: now },
-          { id: `m-${Date.now()}-c`, role: "coach", text: reply, timestamp: now },
-        ],
-        updatedAt: now,
-      },
-      reply,
-      changes: [],
-    };
+      weekCards.length === 0
+        ? `Everything on "${name}" is marked done (${stats.done}/${stats.total}). Add another topic or start a new board.`
+        : `Progress: ${stats.done}/${stats.total} done · ~${stats.remainingHours}h remaining (~${stats.estimatedWeeks} wks at ${weeklyHours}h/wk).\n\nFocus for Week ${activeWeek} (${weekHours}h):\n${list}`;
+    const actions: ChatActionChip[] = [];
+    if (stats.overBudgetHours > 0 && targetWeeks) {
+      actions.push({ label: `Fit to ${targetWeeks} weeks`, prompt: `Make it fit in ${targetWeeks} weeks` });
+    }
+    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, reply, [], now, actions);
   }
 
-  // 3. Pasted job description intent (long text or explicit "JD:")
+  // 4. Explain / why / how to practice a topic (NEVER turn questions into cards)
+  const explainMatch = raw.match(/^\s*(?:explain|why(?:\s+learn|\s+should i learn|\s+do i need)?|what is|how (?:do i|to) (?:learn|practice|study)|tell me about)\s+(.+?)[\s?.!]*$/i);
+  if (explainMatch?.[1]) {
+    const query = explainMatch[1].trim();
+    const onBoard = cards.find((c) => cardMatchesTerm(c, query));
+    if (onBoard) {
+      const resLine =
+        onBoard.resources.length > 0
+          ? `\nTop free resource: ${onBoard.resources[0]!.title}`
+          : "";
+      const practiceLine = onBoard.practiceTask ? `\nPractice: ${onBoard.practiceTask}` : "";
+      return finalize(
+        board,
+        { name, goal, weeklyHours, targetWeeks, cards },
+        raw,
+        `${onBoard.title} (${onBoard.hours}h · Week ${onBoard.week}):\n${onBoard.note}${practiceLine}${resLine}`,
+        [],
+        now,
+        onBoard.column === "todo" ? [{ label: `Start ${onBoard.title.slice(0, 20)}`, prompt: `Start ${onBoard.title}` }] : undefined,
+      );
+    }
+    const info = findResourcesForTerm(query);
+    const hasCatalogMatch = info.resources.length > 0;
+    const reply = hasCatalogMatch
+      ? `${info.title} (~${info.hours}h):\n${info.note}${info.practiceTask ? `\nPractice: ${info.practiceTask}` : ""}\nTop resource: ${info.resources[0]!.title}`
+      : `I don't have a deep built-in note on "${query}" yet. For open-ended explanations, connect a free-tier AI key in Model settings — or add it as a card to track your notes and practice steps.`;
+    return finalize(
+      board,
+      { name, goal, weeklyHours, targetWeeks, cards },
+      raw,
+      reply,
+      [],
+      now,
+      [{ label: `Add "${query.slice(0, 22)}"`, prompt: `Add ${query}` }],
+    );
+  }
+
+  // 5. Fit / trim existing board to deadline or hour budget
+  const fitMatch = /\b(fit|trim|cut down|shorten|compress|tighten|make it fit|drop optional|keep only core|only core|focus on essentials)\b/i.test(lower);
+  if (fitMatch && cards.length > 0) {
+    if (hoursHit) {
+      weeklyHours = hoursHit;
+      changes.push(`Pace → ${hoursHit}h/wk`);
+    }
+    if (weeksHit) {
+      targetWeeks = weeksHit;
+      changes.push(`Target → ${weeksHit} wks`);
+    }
+    const explicitHours = raw.match(/\b(\d{2,3})\s*(?:h|hr|hrs|hours?)\b(?!\s*(?:\/|per|a|each)\s*(?:wk|week|day))/i);
+    const targetHours = explicitHours
+      ? Number(explicitHours[1])
+      : targetWeeks
+        ? targetWeeks * weeklyHours
+        : Math.max(8, Math.round(getBoardStats({ ...board, cards, weeklyHours, targetWeeks }).remainingHours * 0.75));
+
+    const { kept, dropped, compressed } = trimCardsToBudget(cards, targetHours);
+    cards = autoScheduleWeeks(kept, weeklyHours);
+    const newRem = cards.filter((c) => c.column !== "done").reduce((a, c) => a + c.hours, 0);
+    const estWks = newRem > 0 ? Math.max(1, Math.ceil(newRem / Math.max(1, weeklyHours))) : 0;
+
+    if (dropped.length > 0) changes.push(`Trimmed ${dropped.length} card(s)`);
+    if (compressed > 0) changes.push(`Scoped down ${compressed} card(s)`);
+
+    const parts: string[] = [`Trimmed your plan to ~${newRem}h (~${estWks} wks at ${weeklyHours}h/wk) to fit the ${targetHours}h budget.`];
+    if (dropped.length > 0) parts.push(`Removed: ${dropped.map((d) => d.title).join(", ")}.`);
+    if (compressed > 0) parts.push(`Tightened hours on ${compressed} card(s).`);
+    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, parts.join(" "), changes, now);
+  }
+
+  // 6. Pasted job description
   const isJdPaste =
-    /\b(job description|jd:|posting:|requirements:|qualifications:)\b/i.test(raw) || raw.length >= 220;
+    /\b(job description|jd:|posting:|requirements:|qualifications:|responsibilities:|what you'll do)\b/i.test(raw) ||
+    raw.length >= 220;
   if (isJdPaste) {
     const extracted = extractJobKeywords(raw, 8);
     const added: string[] = [];
+    const alreadyHave: string[] = [];
     for (const kw of extracted) {
-      const exists = cards.some((c) => c.title.toLowerCase().includes(kw) || c.note.toLowerCase().includes(kw));
-      if (exists) continue;
+      if (cards.some((c) => cardMatchesTerm(c, kw))) {
+        alreadyHave.push(kw);
+        continue;
+      }
       const info = findResourcesForTerm(kw);
       cards.push({
-        id: makeCardId(),
-        title: info.title === kw ? kw.replace(/\b\w/g, (ch) => ch.toUpperCase()) : info.title,
+        id: makeCardId(cards.length),
+        title: info.title,
         kind: "skill",
         column: "todo",
+        priority: added.length < 4 ? "core" : "optional",
+        week: 1,
         hours: info.hours,
         note: info.note,
         practiceTask: info.practiceTask,
         resources: info.resources,
+        subtasks: info.subtasks,
+        tags: [kw.toLowerCase()],
       });
-      added.push(kw);
+      added.push(info.title);
     }
-    if (!goal) goal = "Tailored to pasted job description";
-    if (added.length > 0) changes.push(`Added ${added.length} skill(s) from JD`);
+    cards = autoScheduleWeeks(cards, weeklyHours);
+    if (!goal) goal = "Close skill gaps from target job description";
+    if (added.length > 0) changes.push(`Added ${added.length} JD gap card(s)`);
     const reply =
       added.length > 0
-        ? `Extracted ${added.length} missing skill(s) from your job description and added them to Up Next: ${added.join(", ")}. Tell me which ones you already know so I can mark them done or remove them.`
-        : "Every key skill from that job description is already on your board.";
-    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, reply, changes, now);
+        ? `Added ${added.length} missing skill(s) from that job posting and scheduled them across your weeks:\n${added.map((t) => `• ${t}`).join("\n")}${
+            alreadyHave.length > 0 ? `\n\nAlready on your board: ${alreadyHave.join(", ")}.` : ""
+          }`
+        : `Everything key in that job description (${alreadyHave.join(", ") || "no new skills detected"}) is already on your board.`;
+    return finalize(
+      board,
+      { name, goal, weeklyHours, targetWeeks, cards },
+      raw,
+      reply,
+      changes,
+      now,
+      added.length > 0 ? [{ label: "Mark known skills", prompt: "What should I do next?" }] : undefined,
+    );
   }
 
-  // 4. Create / draft a fresh tailored plan from a goal prompt
-  const wantsNewPlan =
-    (/\b(become|plan for|build.*plan|make.*plan|learn to be|prepare for|create.*plan|switch to|goal is|target)\b/i.test(lower) &&
-      Boolean(findMatchingRoleSlug(lower))) ||
-    (cards.length === 0 && Boolean(findMatchingRoleSlug(lower)));
+  // 7. Create / draft a fresh tailored plan (role OR custom topic)
+  const roleSlug = findMatchingRoleSlug(lower);
+  const explicitPlanVerb =
+    /\b(become|plan for|build.*plan|make.*plan|draft.*plan|create.*plan|roadmap for|learn to be|prepare for|switch to|study plan|learning plan)\b/i.test(lower);
 
-  if (wantsNewPlan) {
-    const slug = findMatchingRoleSlug(lower)!;
-    const role = ROLE_ROADMAPS.find((r) => r.slug === slug)!;
-    const knowMatch = raw.match(/(?:already know|know|experienced (?:in|with)|familiar with)\s+([^.;!?]+)/i);
+  if ((explicitPlanVerb && roleSlug) || (cards.length === 0 && roleSlug)) {
+    const role = ROLE_ROADMAPS.find((r) => r.slug === roleSlug)!;
+    if (hoursHit) weeklyHours = hoursHit;
+    if (weeksHit) targetWeeks = weeksHit;
+
+    // Extract skills user says they already know
+    const knowMatch = raw.match(/(?:already know|i know|experienced (?:in|with)|familiar with|proficient in|comfortable with)\s+([^.;!?]+)/i);
     const knownTerms = knowMatch?.[1] ? parseListItems(knowMatch[1]).map((t) => t.toLowerCase()) : [];
 
-    // Pick a tight, actionable 6–8 card plan (NOT a massive 18-item dump!) plus 1 starter project.
-    const candidates = role.phases.flatMap((p) => p.topics.filter((t) => t.priority === "core"));
-    const picked = candidates.slice(0, targetWeeks && targetWeeks <= 8 ? 6 : 8);
-
-    const nextCards: CoachCard[] = picked.map((t) => {
-      const hay = `${t.title} ${t.summary}`.toLowerCase();
-      const alreadyKnown = knownTerms.some((k) => hay.includes(k));
-      return {
-        id: makeCardId(),
+    // Pull core + top optional topics from role catalog
+    const allCandidates = role.phases.flatMap((p) =>
+      p.topics.map((t) => ({
         title: t.title,
-        kind: "skill",
-        column: alreadyKnown ? "done" : "todo",
+        summary: t.summary,
         hours: t.estHours,
-        note: t.summary,
         practiceTask: t.practiceTask,
+        priority: (t.priority === "core" ? "core" : "optional") as CardPriority,
         resources: t.resources.slice(0, 3).map((r) => ({ title: r.title, url: r.url })),
+        subtasks: t.subtopics.slice(0, 3).map((c, i) => ({
+          id: `st-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+          text: c,
+          done: false,
+        })),
+        tags: [role.slug],
+      })),
+    );
+
+    const corePool = allCandidates.filter((c) => c.priority === "core");
+    const baseSlice = corePool.slice(0, 8).map((c, idx): CoachCard => {
+      const card: CoachCard = {
+        id: makeCardId(idx),
+        title: c.title,
+        kind: "skill",
+        column: "todo",
+        priority: "core",
+        week: 1,
+        hours: c.hours,
+        note: c.summary,
+        practiceTask: c.practiceTask,
+        resources: c.resources,
+        subtasks: c.subtasks,
+        tags: c.tags,
       };
+      const matchedKnown = knownTerms.find((k) => cardMatchesTerm(card, k));
+      if (matchedKnown) {
+        return {
+          ...card,
+          column: "done",
+          note: `Marked done based on "${matchedKnown}". ${card.note}`,
+        };
+      }
+      return card;
     });
 
     const firstProj = role.phases[0]?.milestoneProject;
     if (firstProj) {
-      nextCards.push({
-        id: makeCardId(),
+      baseSlice.push({
+        id: makeCardId(baseSlice.length),
         title: `Project: ${firstProj.title}`,
         kind: "project",
         column: "todo",
+        priority: "core",
+        week: 1,
         hours: 8,
         note: firstProj.description,
         resources: [],
+        subtasks: firstProj.deliverables.slice(0, 3).map((text, i) => ({
+          id: `st-${Date.now()}-p-${i}`,
+          text,
+          done: false,
+        })),
+        tags: ["project", role.slug],
       });
     }
 
-    cards = nextCards;
+    let droppedTitles: string[] = [];
+    let compressedCount = 0;
+    let finalCards = baseSlice;
+
+    if (targetWeeks) {
+      const budget = targetWeeks * weeklyHours;
+      const trimmed = trimCardsToBudget(finalCards, budget);
+      finalCards = trimmed.kept;
+      droppedTitles = trimmed.dropped.map((d) => d.title);
+      compressedCount = trimmed.compressed;
+    }
+
+    finalCards = autoScheduleWeeks(finalCards, weeklyHours);
+    cards = finalCards;
     goal = raw.length <= 120 ? raw : `Become a ${role.title}`;
     name = `${role.shortTitle} Plan`;
-    if (hoursHit) weeklyHours = hoursHit;
-    if (weeksHit) targetWeeks = weeksHit;
 
-    const doneByKnown = cards.filter((c) => c.column === "done").length;
-    const remHours = cards.filter((c) => c.column !== "done").reduce((a, c) => a + c.hours, 0);
-    const estWks = Math.max(1, Math.ceil(remHours / Math.max(1, weeklyHours)));
+    const doneByKnown = cards.filter((c) => c.column === "done");
+    const activeHours = cards.filter((c) => c.column !== "done").reduce((a, c) => a + c.hours, 0);
+    const estWks = activeHours > 0 ? Math.max(1, Math.ceil(activeHours / Math.max(1, weeklyHours))) : 0;
 
-    changes.push(`Drafted ${cards.length}-card ${role.shortTitle} board`);
-    if (doneByKnown > 0) changes.push(`Marked ${doneByKnown} known topic(s) done`);
+    changes.push(`Built ${cards.length}-card ${role.shortTitle} schedule`);
+    if (doneByKnown.length > 0) changes.push(`Marked ${doneByKnown.length} known done`);
+    if (droppedTitles.length > 0) changes.push(`Trimmed ${droppedTitles.length} to fit ${targetWeeks} wks`);
+    if (compressedCount > 0) changes.push(`Scoped down ${compressedCount} card(s)`);
 
-    const timelineWarning =
-      targetWeeks && estWks > targetWeeks
-        ? ` Note: at ${weeklyHours}h/wk that's ~${estWks} wks (longer than your ${targetWeeks}-week goal). Say "drop [topic]" or increase hours/week to trim it.`
-        : ` At ${weeklyHours}h/wk you can finish in roughly ${estWks} weeks.`;
+    const lines = [
+      `Built a ${estWks}-week ${role.title} plan (${activeHours}h remaining at ${weeklyHours}h/week${
+        targetWeeks ? `, target ${targetWeeks} wks` : ""
+      }).`,
+    ];
+    if (doneByKnown.length > 0) {
+      lines.push(`Skipped / marked done: ${doneByKnown.map((c) => c.title).join(", ")}.`);
+    }
+    if (droppedTitles.length > 0) {
+      lines.push(`Deferred to stay inside your ${targetWeeks}-week budget: ${droppedTitles.join(", ")}.`);
+    }
+    lines.push("Switch between Timeline (week by week) and Board (drag & drop) on the right.");
 
-    const reply = `Drafted a focused ${cards.length}-card board for ${role.title}${
-      doneByKnown > 0 ? ` and marked ${doneByKnown} topic(s) done based on what you already know` : ""
-    }.${timelineWarning} Ask me to add, remove, prioritize, or swap anything.`;
-
-    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, reply, changes, now);
+    return finalize(
+      board,
+      { name, goal, weeklyHours, targetWeeks, cards },
+      raw,
+      lines.join("\n\n"),
+      changes,
+      now,
+      [
+        { label: "Start Week 1", prompt: "What should I do this week?" },
+        ...(droppedTitles.length > 0
+          ? [{ label: "Add deferred back", prompt: `Add ${droppedTitles[0]}` }]
+          : [{ label: "Add a project", prompt: `Add a project for ${role.shortTitle}` }]),
+      ],
+    );
   }
 
-  // 5. Pace / timeline adjustment only
+  // Custom non-catalog topic plan
+  const customPlanMatch = raw.match(
+    /\b(?:build|make|create|draft)\s+(?:me\s+)?(?:a\s+)?(?:\d{1,2}[- ]?(?:wk|week|mo|month)\s+)?(?:study\s+|learning\s+)?plan\s+(?:for|on|to learn)\s+([^,.!?]+)/i,
+  );
+  if (customPlanMatch?.[1]) {
+    if (hoursHit) weeklyHours = hoursHit;
+    if (weeksHit) targetWeeks = weeksHit;
+    const topic = customPlanMatch[1].replace(/\bin\s+\d+\s*(?:wk|wks|weeks?|mo|months?)\b/i, "").trim();
+    cards = buildCustomTopicCards(topic, weeklyHours, targetWeeks);
+    name = `${topic.slice(0, 28)} Plan`;
+    goal = `Learn ${topic}`;
+    const totalH = cards.reduce((a, c) => a + c.hours, 0);
+    const estWks = Math.max(1, Math.ceil(totalH / Math.max(1, weeklyHours)));
+    changes.push(`Drafted ${cards.length}-card custom plan`);
+    return finalize(
+      board,
+      { name, goal, weeklyHours, targetWeeks, cards },
+      raw,
+      `Created a ${cards.length}-card milestone plan for "${topic}" (~${totalH}h, ~${estWks} wks at ${weeklyHours}h/wk). Tell me what to add, drop, or focus on.`,
+      changes,
+      now,
+      [{ label: "Show Week 1", prompt: "What should I do this week?" }],
+    );
+  }
+
+  // 8. Move card to a specific week
+  const weekMoveMatch = raw.match(/\bmove\s+(.+?)\s+to\s+week\s+(\d{1,2})\b/i);
+  if (weekMoveMatch?.[1] && weekMoveMatch[2]) {
+    const query = weekMoveMatch[1].trim();
+    const weekNum = Math.max(1, Math.min(52, Number(weekMoveMatch[2])));
+    const idx = cards.findIndex((c) => cardMatchesTerm(c, query));
+    if (idx >= 0) {
+      cards[idx]!.week = weekNum;
+      changes.push(`Moved "${cards[idx]!.title}" → Week ${weekNum}`);
+      return finalize(
+        board,
+        { name, goal, weeklyHours, targetWeeks, cards },
+        raw,
+        `Moved "${cards[idx]!.title}" to Week ${weekNum}.`,
+        changes,
+        now,
+      );
+    }
+  }
+
+  // 9. Pace / timeline adjustment only
   if ((hoursHit || weeksHit) && !/\b(add|remove|drop|delete|skip|mark|done|start|move|focus|prioritize)\b/i.test(lower)) {
     if (hoursHit) {
       weeklyHours = hoursHit;
@@ -368,91 +1145,117 @@ export function applyCoachPrompt(
       targetWeeks = weeksHit;
       changes.push(`Target → ${weeksHit} wks`);
     }
-    const remHours = cards.filter((c) => c.column !== "done").reduce((a, c) => a + c.hours, 0);
-    const estWks = remHours > 0 ? Math.max(1, Math.ceil(remHours / Math.max(1, weeklyHours))) : 0;
-    const reply = `Updated your pace to ${weeklyHours}h/week${targetWeeks ? ` (target: ${targetWeeks} weeks)` : ""}. Remaining work: ~${remHours}h (~${estWks} weeks).${
-      targetWeeks && estWks > targetWeeks
-        ? ` That's ${estWks - targetWeeks} week(s) over target — want to drop or skip a topic?`
-        : ""
-    }`;
-    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, reply, changes, now);
+    cards = autoScheduleWeeks(cards, weeklyHours);
+    const stats = getBoardStats({ ...board, cards, weeklyHours, targetWeeks });
+    const actions: ChatActionChip[] = [];
+    let note = "";
+    if (stats.overBudgetHours > 0 && targetWeeks) {
+      note = ` That's ${stats.overBudgetHours}h over your ${targetWeeks}-week budget.`;
+      actions.push({ label: `Fit to ${targetWeeks} wks`, prompt: `Make it fit in ${targetWeeks} weeks` });
+    }
+    return finalize(
+      board,
+      { name, goal, weeklyHours, targetWeeks, cards },
+      raw,
+      `Re-scheduled your board for ${weeklyHours}h/week${targetWeeks ? ` (target: ${targetWeeks} weeks)` : ""}. Remaining: ~${stats.remainingHours}h (~${stats.estimatedWeeks} wks).${note}`,
+      changes,
+      now,
+      actions,
+    );
   }
 
-  // 6. Add a project card
+  // 10. Add a project card
   const projMatch = raw.match(/\b(?:add|create|give me)\s+(?:a\s+)?(?:mini[- ]?|capstone\s+|practice\s+)?project\s+(?:for|on|about|using)\s+(.+)/i);
   if (projMatch?.[1]) {
     const topic = projMatch[1].replace(/[.!?]+$/, "").trim();
     cards.unshift({
-      id: makeCardId(),
+      id: makeCardId(cards.length),
       title: `Project: ${topic}`,
       kind: "project",
       column: "todo",
+      priority: "core",
+      week: 1,
       hours: 8,
-      note: `Build a small, working, tested project demonstrating ${topic} and publish the repo link in your notes.`,
+      note: `Build a small, working, tested project demonstrating ${topic} and link the repo in your notes.`,
       resources: [],
+      subtasks: [
+        { id: `st-${Date.now()}-0`, text: "Define scope & acceptance criteria", done: false },
+        { id: `st-${Date.now()}-1`, text: "Implement core working slice + tests", done: false },
+        { id: `st-${Date.now()}-2`, text: "Write README & trade-offs", done: false },
+      ],
+      tags: ["project", topic.toLowerCase()],
     });
+    cards = autoScheduleWeeks(cards, weeklyHours);
     changes.push(`Added project: ${topic}`);
     return finalize(
       board,
       { name, goal, weeklyHours, targetWeeks, cards },
       raw,
-      `Added a hands-on project card for "${topic}" at the top of Up Next.`,
+      `Added a hands-on project card for "${topic}" and re-scheduled your weeks.`,
       changes,
       now,
     );
   }
 
-  // 7. Mark already-known skills Done
-  const knownMatch = raw.match(/(?:i\s+)?(?:already\s+)?(?:know|finished|completed|done with|mastered)\s+(.+)/i);
+  // 11. Resume / already-known / finished skills (synonym-aware!)
+  const knownMatch = raw.match(/(?:my resume has|skills:|i\s+(?:already\s+)?(?:know|have|use)|already\s+(?:know|finished|completed|done with|mastered)|finished|completed|done with|mastered)\s+(.+)/i);
   if (knownMatch?.[1]) {
     const items = parseListItems(knownMatch[1]);
     const touched: string[] = [];
     for (const term of items) {
-      const tl = term.toLowerCase();
       for (const c of cards) {
-        if (c.title.toLowerCase().includes(tl) || c.note.toLowerCase().includes(tl)) {
-          if (c.column !== "done") {
-            c.column = "done";
-            touched.push(c.title);
+        if (cardMatchesTerm(c, term) && c.column !== "done") {
+          c.column = "done";
+          if (!c.note.toLowerCase().includes("already known")) {
+            c.note = `Marked done based on "${term}". ${c.note}`.trim();
           }
+          touched.push(c.title);
         }
       }
     }
     if (touched.length > 0) {
+      cards = autoScheduleWeeks(cards, weeklyHours);
       changes.push(`Marked ${touched.length} done`);
+      const stats = getBoardStats({ ...board, cards, weeklyHours, targetWeeks });
       return finalize(
         board,
         { name, goal, weeklyHours, targetWeeks, cards },
         raw,
-        `Moved to Done: ${[...new Set(touched)].join(", ")}.`,
+        `Marked done: ${[...new Set(touched)].join(", ")}. You now have ~${stats.remainingHours}h left (~${stats.estimatedWeeks} wks).`,
         changes,
         now,
       );
     }
+    return finalize(
+      board,
+      { name, goal, weeklyHours, targetWeeks, cards },
+      raw,
+      `None of your current board cards matched "${knownMatch[1].trim()}". Tell me your target goal first and I'll skip those automatically.`,
+      [],
+      now,
+    );
   }
 
-  // 8. Remove / drop / skip / delete cards
+  // 12. Remove / drop / skip / delete / cut cards
   const removeMatch = raw.match(/\b(?:remove|drop|delete|skip|cut)\s+(.+)/i);
   if (removeMatch?.[1]) {
     const items = parseListItems(removeMatch[1]);
     const removed: string[] = [];
     cards = cards.filter((c) => {
-      const hit = items.some(
-        (t) => c.title.toLowerCase().includes(t.toLowerCase()) || c.note.toLowerCase().includes(t.toLowerCase()),
-      );
-      if (hit) {
+      if (items.some((t) => cardMatchesTerm(c, t))) {
         removed.push(c.title);
         return false;
       }
       return true;
     });
     if (removed.length > 0) {
+      cards = autoScheduleWeeks(cards, weeklyHours);
       changes.push(`Removed ${removed.length} card(s)`);
       return finalize(
         board,
         { name, goal, weeklyHours, targetWeeks, cards },
         raw,
-        `Removed from your board: ${removed.join(", ")}.`,
+        `Removed and re-scheduled: ${removed.join(", ")}.`,
         changes,
         now,
       );
@@ -461,139 +1264,132 @@ export function applyCoachPrompt(
       board,
       { name, goal, weeklyHours, targetWeeks, cards },
       raw,
-      `I couldn't find a card matching "${removeMatch[1].trim()}". Try naming part of the card title.`,
+      `No card matched "${removeMatch[1].trim()}". Try part of the card's title.`,
       [],
       now,
     );
   }
 
-  // 9. Mark / set / start / move to Learning / Done / Todo
-  const markMatch = raw.match(/\b(?:mark|set|flag)\s+(.+?)\s+(?:as\s+|to\s+)?(todo|up next|learning|in progress|done|complete|completed)\b/i);
+  // 13. Mark / set / flag card status
+  const markMatch = raw.match(/\b(?:mark|set|flag)\s+(.+?)\s+(?:as\s+|to\s+)?(todo|up next|learning|in progress|done|complete|completed|optional|core)\b/i);
   if (markMatch?.[1] && markMatch[2]) {
-    const targetName = markMatch[1].replace(/[.!?]+$/, "").trim().toLowerCase();
+    const targetName = markMatch[1].replace(/[.!?]+$/, "").trim();
     const destRaw = markMatch[2].toLowerCase();
-    const dest: CardColumn =
-      destRaw === "done" || destRaw === "complete" || destRaw === "completed"
-        ? "done"
-        : destRaw === "todo" || destRaw === "up next"
-          ? "todo"
-          : "learning";
     const touched: string[] = [];
     for (const c of cards) {
-      if (c.title.toLowerCase().includes(targetName) || c.note.toLowerCase().includes(targetName)) {
-        c.column = dest;
-        touched.push(c.title);
+      if (!cardMatchesTerm(c, targetName)) continue;
+      if (destRaw === "optional" || destRaw === "core") {
+        c.priority = destRaw;
+      } else {
+        c.column =
+          destRaw === "done" || destRaw === "complete" || destRaw === "completed"
+            ? "done"
+            : destRaw === "todo" || destRaw === "up next"
+              ? "todo"
+              : "learning";
       }
+      touched.push(c.title);
     }
     if (touched.length > 0) {
-      const label = dest === "done" ? "Done" : dest === "todo" ? "Up Next" : "Learning";
-      changes.push(`Marked ${touched.length} ${label}`);
+      cards = autoScheduleWeeks(cards, weeklyHours);
+      changes.push(`Updated ${touched.length} → ${destRaw}`);
       return finalize(
         board,
         { name, goal, weeklyHours, targetWeeks, cards },
         raw,
-        `Moved to ${label}: ${touched.join(", ")}.`,
+        `Updated to ${destRaw}: ${touched.join(", ")}.`,
         changes,
         now,
       );
     }
   }
 
-  const moveMatch = raw.match(/\b(?:start|begin|focus on|prioritize|move)\s+(.+?)(?:\s+to\s+(todo|up next|learning|in progress|done))?$/i);
+  // 14. Start / focus / prioritize / move card
+  const moveMatch = raw.match(/\b(?:start|begin|focus on|prioritize|put\s+first|move)\s+(.+?)(?:\s+(?:first|to\s+(todo|up next|learning|in progress|done)))?$/i);
   if (moveMatch?.[1]) {
     const targetName = moveMatch[1].replace(/[.!?]+$/, "").trim();
-    const destRaw = moveMatch[2]?.toLowerCase() ?? "learning";
-    const dest: CardColumn =
-      destRaw === "done" ? "done" : destRaw === "todo" || destRaw === "up next" ? "todo" : "learning";
-    const idx = cards.findIndex(
-      (c) => c.title.toLowerCase().includes(targetName.toLowerCase()) || c.note.toLowerCase().includes(targetName.toLowerCase()),
-    );
+    const destRaw = moveMatch[2]?.toLowerCase();
+    const idx = cards.findIndex((c) => cardMatchesTerm(c, targetName));
     if (idx >= 0) {
       const [card] = cards.splice(idx, 1);
-      card!.column = dest;
+      if (destRaw === "done") card!.column = "done";
+      else if (destRaw === "todo" || destRaw === "up next") card!.column = "todo";
+      else card!.column = "learning";
+      card!.priority = "core";
       cards.unshift(card!);
-      const label = dest === "done" ? "Done" : dest === "todo" ? "Up Next" : "Learning";
-      changes.push(`Moved "${card!.title}" → ${label}`);
+      cards = autoScheduleWeeks(cards, weeklyHours);
+      const label = colLabel(card!.column);
+      changes.push(`Prioritized "${card!.title}" → ${label}`);
       return finalize(
         board,
         { name, goal, weeklyHours, targetWeeks, cards },
         raw,
-        `Moved "${card!.title}" to the top of ${label}.`,
+        `Moved "${card!.title}" to the front of ${label} (Week ${card!.week}).`,
         changes,
         now,
       );
     }
   }
 
-  // 10. Explicit add topics
-  const addMatch = raw.match(/\b(?:add|include|also learn|throw in|put)\s+(.+)/i);
+  // 15. Explicit add topics
+  const addMatch = raw.match(/^\s*(?:add|include|also learn|learn|throw in|put)\s+(.+)/i);
   if (addMatch?.[1]) {
     const items = parseListItems(addMatch[1]);
     const added: string[] = [];
     for (const term of items) {
       const info = findResourcesForTerm(term);
-      const exists = cards.some((c) => c.title.toLowerCase() === info.title.toLowerCase());
-      if (exists) continue;
+      if (cards.some((c) => c.title.toLowerCase() === info.title.toLowerCase())) continue;
       cards.push({
-        id: makeCardId(),
+        id: makeCardId(cards.length),
         title: info.title,
         kind: "skill",
         column: "todo",
+        priority: "core",
+        week: 1,
         hours: info.hours,
         note: info.note,
         practiceTask: info.practiceTask,
         resources: info.resources,
+        subtasks: info.subtasks,
+        tags: [term.toLowerCase()],
       });
       added.push(info.title);
     }
     if (added.length > 0) {
+      cards = autoScheduleWeeks(cards, weeklyHours);
       changes.push(`Added ${added.length} card(s)`);
       return finalize(
         board,
         { name, goal, weeklyHours, targetWeeks, cards },
         raw,
-        `Added to Up Next: ${added.join(", ")}.`,
+        `Added and scheduled: ${added.join(", ")}.`,
         changes,
         now,
       );
     }
-    return finalize(
-      board,
-      { name, goal, weeklyHours, targetWeeks, cards },
-      raw,
-      "Those topic(s) are already on your board.",
-      [],
-      now,
-    );
+    return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, "Those topic(s) are already on your board.", [], now);
   }
 
-  // 11. Fallback: treat short unprefixed text as a custom card or coach hint
-  if (raw.length <= 48 && !/\?$/.test(raw)) {
-    const info = findResourcesForTerm(raw);
-    cards.push({
-      id: makeCardId(),
-      title: info.title,
-      kind: "skill",
-      column: "todo",
-      hours: info.hours,
-      note: info.note,
-      practiceTask: info.practiceTask,
-      resources: info.resources,
-    });
-    changes.push(`Added "${info.title}"`);
-    return finalize(
-      board,
-      { name, goal, weeklyHours, targetWeeks, cards },
-      raw,
-      `Added "${info.title}" to Up Next. You can also say things like "remove Docker", "mark SQL done", "I have 6h/week", or paste a full job description.`,
-      changes,
-      now,
-    );
-  }
+  // 16. Never blindly turn arbitrary sentences into 6h cards — respond honestly.
+  const canSuggestAdd = raw.length >= 2 && raw.length <= 40 && !/[?]$/.test(raw) && raw.split(/\s+/).length <= 4;
+  const reply = canSuggestAdd
+    ? `I didn't change your board because "${raw}" isn't a clear command. Did you want to add it as a card, or build a plan for it?`
+    : `I can reshape your board with commands like:\n• "I want to become a backend engineer in 10 weeks, 8h/week, I already know Python"\n• "Make it fit in 6 weeks" or "I only have weekends"\n• "Add Kafka and Redis" / "Remove Git" / "Mark SQL done"\n• "Explain HTTP" / "Move Docker to Week 1" / paste a job description\n\nFor open-ended back-and-forth coaching, connect an optional free-tier key under Model settings.`;
 
-  const helpReply =
-    `I can update your board live. Try saying:\n• "I want to become a backend engineer in 10 weeks, 8h/week, I already know Python"\n• "Add Kafka and OpenTelemetry"\n• "Remove Git" or "Mark PostgreSQL done"\n• "Start Docker" or "I only have 5h/week"\n• "Add a project for Redis"\n• Or paste a full job description to add missing skills.`;
-  return finalize(board, { name, goal, weeklyHours, targetWeeks, cards }, raw, helpReply, [], now);
+  return finalize(
+    board,
+    { name, goal, weeklyHours, targetWeeks, cards },
+    raw,
+    reply,
+    [],
+    now,
+    canSuggestAdd
+      ? [
+          { label: `Add "${raw}"`, prompt: `Add ${raw}` },
+          { label: `Plan for "${raw}"`, prompt: `Build me a 4 week plan for ${raw}` },
+        ]
+      : undefined,
+  );
 }
 
 function finalize(
@@ -603,6 +1399,7 @@ function finalize(
   reply: string,
   changes: string[],
   now: string,
+  actions?: ChatActionChip[],
 ) {
   return {
     board: {
@@ -611,8 +1408,16 @@ function finalize(
       messages: [
         ...orig.messages,
         { id: `m-${Date.now()}-u`, role: "user" as const, text: userText, timestamp: now },
-        { id: `m-${Date.now()}-c`, role: "coach" as const, text: reply, timestamp: now, changes },
-      ].slice(-60),
+        {
+          id: `m-${Date.now()}-c`,
+          role: "coach" as const,
+          text: reply,
+          timestamp: now,
+          changes,
+          actions,
+          source: "local" as const,
+        },
+      ].slice(-80),
       updatedAt: now,
     },
     reply,
