@@ -137,6 +137,10 @@ export async function POST(request: Request) {
         `insert into companies (id, owner_user_id, name, slug, location) values ($1, $2, $3, $4, $5)`,
         [companyId, user.id, d.companyName, coSlug, d.location],
       );
+      await query(
+        `insert into company_members (company_id, user_id, role) values ($1, $2, 'owner') on conflict do nothing`,
+        [companyId, user.id],
+      );
     }
 
     const dedupHash = computeDedupHash({

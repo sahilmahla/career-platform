@@ -49,6 +49,8 @@ export function JobsBoard() {
   const [sortBy, setSortBy] = useState<"quality" | "match" | "newest">("quality");
   const [resumeText, setResumeText] = useState("");
   const [resumeLabel, setResumeLabel] = useState<string | null>(null);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +162,36 @@ export function JobsBoard() {
     });
     return withScores;
   }, [jobs, resumeText, sortBy, applyTab, category, postedDays]);
+
+  function saveToTracker(job: JobItem) {
+    setSavedIds((prev) => (prev.includes(job.id) ? prev : [...prev, job.id]));
+    try {
+      const raw = localStorage.getItem("cp_local_applications");
+      const list = raw ? (JSON.parse(raw) as Array<Record<string, unknown>>) : [];
+      if (!list.some((it) => it.jobUrl === job.sourceUrl && it.roleTitle === job.title)) {
+        list.unshift({
+          id: crypto.randomUUID(),
+          companyName: job.companyName,
+          roleTitle: job.title,
+          jobUrl: job.sourceUrl,
+          status: "saved",
+          notes: `Saved from Job Board (${job.workMode})`,
+          updatedAt: new Date().toISOString(),
+        });
+        localStorage.setItem("cp_local_applications", JSON.stringify(list));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function toggleCompare(jobId: string) {
+    setCompareIds((prev) => {
+      if (prev.includes(jobId)) return prev.filter((id) => id !== jobId);
+      if (prev.length >= 2) return [prev[1]!, jobId];
+      return [...prev, jobId];
+    });
+  }
 
   function sendToTailor(job: JobItem) {
     try {
@@ -341,6 +373,38 @@ export function JobsBoard() {
         </div>
       )}
 
+      {/* Side-by-side compare panel */}
+      {compareIds.length === 2 && (() => {
+        const pair = compareIds.map((id) => jobs.find((j) => j.id === id)).filter((j): j is JobItem => Boolean(j));
+        if (pair.length < 2) return null;
+        return (
+          <div className="panel space-y-3 border-[#163a2e]/40 bg-[#eef3f0]/40 p-4">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163a2e]">
+                Side-by-side role comparison
+              </p>
+              <button type="button" onClick={() => setCompareIds([])} className="text-xs text-[#5c5c57] hover:text-[#111110]">
+                Clear
+              </button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {pair.map((j) => (
+                <div key={j.id} className="rounded-md border border-[#e2e1dc] bg-white p-3.5 text-xs">
+                  <p className="font-semibold text-[#111110]">{j.title}</p>
+                  <p className="text-[#5c5c57]">{j.companyName} · {j.location || "Unspecified"} · {j.workMode}</p>
+                  <p className="mt-1.5 font-mono text-[#163a2e]">
+                    {j.salaryMin || j.salaryMax ? `${j.salaryCurrency ?? "USD"} ${j.salaryMin?.toLocaleString() ?? "?"} – ${j.salaryMax?.toLocaleString() ?? "?"}` : "Salary undisclosed"}
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-[#5c5c57]">
+                    Skills: {j.extractedSkills.slice(0, 8).join(", ") || "—"}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Results list */}
       <div className="panel divide-y divide-[#e2e1dc] overflow-hidden">
         {loading &&
@@ -485,6 +549,24 @@ export function JobsBoard() {
                 >
                   Prep interview
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => saveToTracker(job)}
+                  className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-1.5 text-xs font-medium text-[#5c5c57] hover:text-[#163a2e]"
+                >
+                  {savedIds.includes(job.id) ? "✓ Saved to Tracker" : "Save to Tracker"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleCompare(job.id)}
+                  className={`rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+                    compareIds.includes(job.id)
+                      ? "border-[#163a2e] bg-[#eef3f0] text-[#163a2e]"
+                      : "border-[#e2e1dc] bg-white text-[#5c5c57] hover:text-[#111110]"
+                  }`}
+                >
+                  {compareIds.includes(job.id) ? "Comparing" : "Compare"}
+                </button>
               </div>
             </article>
           );

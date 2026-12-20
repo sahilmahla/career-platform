@@ -1,6 +1,8 @@
-# 10-Iteration Audit & Improvement Log
+# 20-Iteration Audit & Improvement Log
 
-Summary of ten concrete engineering, product, UX, SEO, and security iterations shipped across `apps/web` and `services/api`.
+Summary of twenty concrete engineering, product, UX, SEO, mobile, privacy, and security iterations shipped across `apps/web` and `services/api`.
+
+## Iterations 1–10 (PR #11)
 
 | # | Area | Gap Identified | Improvement Shipped |
 |---|---|---|---|
@@ -14,6 +16,21 @@ Summary of ten concrete engineering, product, UX, SEO, and security iterations s
 | **8** | SEO & Indexing | Only 8 role guides existed; `robots.ts` did not block `/admin` or `/employer/`. | Expanded `ROLE_SEO_GUIDES` to **14 global white-collar roles** generating **28 static SSG role pages** (`/ats-checker/[role]` + `/resume-screening/[role]`), updated `sitemap.xml`, and hardened `robots.ts`. |
 | **9** | Navigation & Accessibility | No fast keyboard jump across 40+ routes and no skip-to-content link. | Added global **`Cmd+K` / `Ctrl+K` Command Palette** (`CommandPalette.tsx`) and accessible `Skip to content` landmark in `layout.tsx`. |
 | **10** | Docs & Verification | Status, README, OpenAPI, and test coverage needed final sync. | Synced `README.md`, `TASKS.md`, `docs/CURRENT-STATUS.md`, and this log; ran full Go `-race` tests, web typecheck/tests/build, security scan, route smoke checks, and Chromium screenshots. |
+
+## Iterations 11–20 (PR #12 — Deep Whole-Project Audit)
+
+| # | Area | Gap Identified | Improvement Shipped |
+|---|---|---|---|
+| **11** | SQL, RBAC & Dependency Audit | Three live-PostgreSQL mismatches between Next.js API routes and `0001_schema.sql`; needed prod dependency check. | Ran `npm audit --omit=dev` (0 vulnerabilities). Fixed `shortlist_batches` insert (`candidate_count` → `total_files, processed_files, status`), added missing `company_members` `'owner'` row in `employer/jobs/route.ts`, and populated `company_id` on `job_applicants` insert in `jobs/[id]/apply/route.ts`. |
+| **12** | B2B Claim-vs-Proof & Client Briefs | Shortlist table lacked resume integrity checks, shareable Markdown summary, and recruiter attestation. | Wired `claimedNotProven` via `runAtsAuditV2` in `modules/shortlist/engine.ts`, added warning badge & Integrity Signal box in Evidence Drawer, **Copy Client Brief** (Markdown respecting blind mode), and hiring-purpose attestation checkbox in `EmployerShortlister.tsx`. |
+| **13** | Candidate ↔ Employer Loop | Direct job applications required no privacy consent and did not appear in `/tracker`. | Added required privacy consent checkbox and auto-recording into `cp_local_applications` inside `DirectApplyForm.tsx`. |
+| **14** | Resume Studio Editing UX | No undo/redo history, role reordering, or per-bullet inline writing hints. | Added 25-step Undo/Redo stack (`↶`/`↷`), `↑`/`↓` experience reordering, and inline passive-verb / missing-metric hints beneath each bullet in `ResumeStudio.tsx`. |
+| **15** | ATS Taxonomy & Cliché Detection | Go and web scorers skewed toward software roles and missed filler clichés. | Expanded `services/api/internal/scoring/scoring.go` with 40+ cross-industry skills (Data/ML, Security/Infra, Product, Design, Marketing, Sales, Finance, HR, Ops); expanded multi-word skills and added `CLICHE_PHRASES` detector in `modules/ats/analyzer.ts`. |
+| **16** | Job Board Save & Compare | Candidates couldn't save jobs straight to `/tracker` or compare two postings side by side. | Added **Save to Tracker** button (`cp_local_applications`) and a side-by-side 2-role comparison panel in `JobsBoard.tsx`. |
+| **17** | Go SSRF Guard & Request Logging | Future outbound liveness checks lacked SSRF protection; HTTP API lacked structured request logs. | Created `internal/jobs/liveness.go` + `liveness_test.go` (`ValidateExternalFetchURL` blocking loopback, RFC1918, link-local `169.254.x`, `.internal`/`.local`, non-HTTP schemes) and added JSON `requestLogMiddleware` (`request_id`, `method`, `path`, `status`, `duration_ms`) in `internal/httpapi/server.go`. |
+| **18** | Mobile `390×844` Responsive Audit | `/resume` overflowed horizontally (`sw=686` on a `390px` viewport). | Fixed `ResumeStudio.tsx` with `min-w-0` on split grid/columns, `p-2.5 sm:p-5` preview padding, and `0.36` min auto-fit zoom; re-verified `cw=390 sw=390 overflow=false` across 9 routes via headless Chromium CDP. |
+| **19** | GDPR / DPDP Portability & Consent | Candidates lacked a single portable export of local workspace data. | Added **Export JSON** bundle download in `AccountPanel.tsx` exporting resumes, drafts, applications, story bank, readiness, roadmap, notes, and employer inbox, paired with hiring-purpose attestation & apply-form consent. |
+| **20** | Docs Sync & Verification | Docs needed final sync covering all 20 iterations and new security/mobile fixes. | Updated `ITERATION-LOG.md`, `CURRENT-STATUS.md`, `TASKS.md`, and `README.md`; verified Go `-race` tests, web check (16/16 tests, 67/67 static pages), mobile CDP sweep, security scan, and PR #12 CI checks. |
 
 ## Remaining Live-Environment Prerequisites
 These items require external credentials or infrastructure and cannot be completed offline:
