@@ -22,6 +22,7 @@ const STATIC_ITEMS: PaletteItem[] = [
   { label: "Account & Data Settings", group: "Candidates", href: "/settings" },
   { label: "For Employers Overview", group: "Employers / HR", href: "/for-employers" },
   { label: "Employer Hiring Dashboard", group: "Employers / HR", href: "/employer" },
+  { label: "Manage Posted Direct Jobs", group: "Employers / HR", href: "/employer/jobs" },
   { label: "Bulk Resume Shortlister", group: "Employers / HR", href: "/employer/shortlist" },
   { label: "Post Direct-Apply Job", group: "Employers / HR", href: "/employer/post-job" },
   { label: "Applicant Inbox", group: "Employers / HR", href: "/employer/applicants" },

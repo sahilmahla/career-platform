@@ -90,6 +90,7 @@ export function AccountPanel() {
       "cp_roadmap_done",
       "cp_roadmap_notes",
       "cp_employer_inbox",
+      "cp_employer_jobs",
       "cp_employer_workspace",
     ];
     const data: Record<string, unknown> = { exportedAt: new Date().toISOString() };
