@@ -35,9 +35,9 @@ export default function PricingPage() {
               <tr>
                 <th className="px-4 py-3">Region</th>
                 <th className="px-4 py-3">Currency</th>
-                <th className="px-4 py-3">B2C 7-Day</th>
-                <th className="px-4 py-3">B2C 90-Day</th>
-                <th className="px-4 py-3">B2B Job Post</th>
+                <th className="px-4 py-3">7-Day Sprint</th>
+                <th className="px-4 py-3">90-Day Pass</th>
+                <th className="px-4 py-3">Job Post</th>
                 <th className="px-4 py-3">HR Growth / mo</th>
                 <th className="px-4 py-3">Agency / mo</th>
               </tr>

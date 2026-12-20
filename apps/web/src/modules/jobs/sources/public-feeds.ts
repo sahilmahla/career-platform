@@ -85,8 +85,8 @@ interface ArbeitnowJob {
 export class ArbeitnowSource implements JobSource {
   readonly name = "arbeitnow" as const;
 
-  async fetchJobs(limit = 200): Promise<NormalizedJob[]> {
-    const pages = limit > 100 ? [1, 2] : [1];
+  async fetchJobs(limit = 600): Promise<NormalizedJob[]> {
+    const pages = limit > 200 ? [1, 2, 3] : limit > 100 ? [1, 2] : [1];
     const settled = await Promise.allSettled(
       pages.map(async (p) => {
         const res = await fetch(`https://www.arbeitnow.com/api/job-board-api?page=${p}`, {
@@ -158,13 +158,16 @@ interface JobicyJob {
 export class JobicySource implements JobSource {
   readonly name = "jobicy" as const;
 
-  async fetchJobs(limit = 200): Promise<NormalizedJob[]> {
+  async fetchJobs(limit = 350): Promise<NormalizedJob[]> {
     const queries = [
       "https://jobicy.com/api/v2/remote-jobs?count=50",
       "https://jobicy.com/api/v2/remote-jobs?count=50&geo=india",
       "https://jobicy.com/api/v2/remote-jobs?count=50&geo=usa",
       "https://jobicy.com/api/v2/remote-jobs?count=50&geo=uk",
       "https://jobicy.com/api/v2/remote-jobs?count=50&geo=europe",
+      "https://jobicy.com/api/v2/remote-jobs?count=50&geo=canada",
+      "https://jobicy.com/api/v2/remote-jobs?count=50&geo=australia",
+      "https://jobicy.com/api/v2/remote-jobs?count=50&geo=apac",
     ];
     const settled = await Promise.allSettled(
       queries.map(async (url) => {
@@ -245,8 +248,8 @@ interface HimalayasJob {
 export class HimalayasSource implements JobSource {
   readonly name = "himalayas" as const;
 
-  async fetchJobs(limit = 80): Promise<NormalizedJob[]> {
-    const offsets = [0, 20, 40, 60];
+  async fetchJobs(limit = 160): Promise<NormalizedJob[]> {
+    const offsets = [0, 20, 40, 60, 80, 100, 120, 140];
     const settled = await Promise.allSettled(
       offsets.map(async (offset) => {
         const res = await fetch(`https://himalayas.app/jobs/api?limit=20&offset=${offset}`, {
@@ -300,6 +303,121 @@ export class HimalayasSource implements JobSource {
           descriptionText: stripHtml(raw.description || raw.excerpt || ""),
           postedAt: raw.pubDate ? new Date(raw.pubDate * 1000) : null,
           expiresAt: raw.expiryDate ? new Date(raw.expiryDate * 1000) : null,
+        },
+      ];
+    });
+  }
+}
+
+/**
+ * RemoteOK public JSON feed (zero-key, attribution required).
+ */
+interface RemoteOkRow {
+  id?: string | number;
+  position?: string;
+  company?: string;
+  location?: string;
+  url?: string;
+  description?: string;
+  date?: string;
+  salary_min?: number;
+  salary_max?: number;
+  tags?: string[];
+}
+
+export class RemoteOkSource implements JobSource {
+  readonly name = "remoteok" as const;
+
+  async fetchJobs(limit = 100): Promise<NormalizedJob[]> {
+    const res = await fetch("https://remoteok.com/api", {
+      headers: { Accept: "application/json", "User-Agent": "ProofFit-JobIndex/1.0" },
+      signal: AbortSignal.timeout(9_000),
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) throw new Error(`RemoteOK HTTP ${res.status}`);
+    const payload = (await res.json()) as RemoteOkRow[];
+    const rows = Array.isArray(payload) ? payload.filter((r) => Boolean(r.id && r.position)) : [];
+
+    return rows.slice(0, limit).flatMap((raw): NormalizedJob[] => {
+      const safeUrl = sanitizeExternalUrl(raw.url ?? "");
+      if (!safeUrl || !raw.position || !raw.company) return [];
+      const postedAt = raw.date ? new Date(raw.date) : null;
+      const tagsHint = Array.isArray(raw.tags) && raw.tags.length > 0 ? ` Skills: ${raw.tags.join(", ")}.` : "";
+      return [
+        {
+          source: "remoteok",
+          sourceJobId: String(raw.id),
+          sourceUrl: safeUrl,
+          sourceAttribution: "Via RemoteOK",
+          allowPublicIndex: false,
+          companyName: raw.company.trim(),
+          title: stripHtml(raw.position).trim(),
+          location: raw.location?.trim() || "Worldwide",
+          countryCode: null,
+          workMode: "remote",
+          employmentType: null,
+          salaryMin: typeof raw.salary_min === "number" && raw.salary_min > 0 ? raw.salary_min : null,
+          salaryMax: typeof raw.salary_max === "number" && raw.salary_max > 0 ? raw.salary_max : null,
+          salaryCurrency: raw.salary_min || raw.salary_max ? "USD" : null,
+          descriptionText: `${stripHtml(raw.description ?? "")}${tagsHint}`.trim(),
+          postedAt: postedAt && !Number.isNaN(postedAt.getTime()) ? postedAt : null,
+          expiresAt: null,
+        },
+      ];
+    });
+  }
+}
+
+/**
+ * Working Nomads exposed jobs JSON feed (zero-key, attribution required).
+ */
+interface WorkingNomadsRow {
+  url?: string;
+  title?: string;
+  description?: string;
+  company_name?: string;
+  location?: string;
+  pub_date?: string;
+  tags?: string;
+}
+
+export class WorkingNomadsSource implements JobSource {
+  readonly name = "workingnomads" as const;
+
+  async fetchJobs(limit = 60): Promise<NormalizedJob[]> {
+    const res = await fetch("https://www.workingnomads.com/api/exposed_jobs/", {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(9_000),
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) throw new Error(`WorkingNomads HTTP ${res.status}`);
+    const rows = (await res.json()) as WorkingNomadsRow[];
+    if (!Array.isArray(rows)) return [];
+
+    return rows.slice(0, limit).flatMap((raw): NormalizedJob[] => {
+      const safeUrl = sanitizeExternalUrl(raw.url ?? "");
+      if (!safeUrl || !raw.title || !raw.company_name) return [];
+      const postedAt = raw.pub_date ? new Date(raw.pub_date) : null;
+      const tagsHint = raw.tags ? ` Skills: ${raw.tags}.` : "";
+      return [
+        {
+          source: "workingnomads",
+          sourceJobId: safeUrl,
+          sourceUrl: safeUrl,
+          sourceAttribution: "Via Working Nomads",
+          allowPublicIndex: false,
+          companyName: raw.company_name.trim(),
+          title: stripHtml(raw.title).trim(),
+          location: raw.location?.trim() || "Worldwide",
+          countryCode: null,
+          workMode: "remote",
+          employmentType: null,
+          salaryMin: null,
+          salaryMax: null,
+          salaryCurrency: null,
+          descriptionText: `${stripHtml(raw.description ?? "")}${tagsHint}`.trim(),
+          postedAt: postedAt && !Number.isNaN(postedAt.getTime()) ? postedAt : null,
+          expiresAt: null,
         },
       ];
     });

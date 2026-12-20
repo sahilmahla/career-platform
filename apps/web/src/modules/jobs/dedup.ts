@@ -87,13 +87,14 @@ export function deduplicateJobs(jobs: NormalizedJob[]): Array<
     seen.add(dedupHash);
 
     const cleanDesc = stripHtml(job.descriptionText);
+    const skillText = cleanDesc.length > 180 ? cleanDesc : `${job.title} ${cleanDesc}`;
     output.push({
       ...job,
       sourceUrl: safeUrl,
       descriptionText: cleanDesc,
       dedupHash,
-      descriptionHash: computeDescriptionHash(cleanDesc),
-      extractedSkills: extractJobKeywords(cleanDesc, 16),
+      descriptionHash: computeDescriptionHash(cleanDesc || job.title),
+      extractedSkills: extractJobKeywords(skillText, 16),
     });
   }
 

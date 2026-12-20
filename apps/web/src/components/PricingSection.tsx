@@ -26,11 +26,12 @@ export function PricingSection({ defaultAudience }: { defaultAudience?: "b2c" | 
   const { pricing } = useRegion();
   const { audience: siteAudience } = useAudience();
   const { activePlan, openAuthModal, openUpgradeModal } = useAuth();
-  const [audience, setAudience] = useState<"b2c" | "b2b">(defaultAudience ?? siteAudience);
+  const mappedSiteAudience: "b2c" | "b2b" = siteAudience === "candidates" ? "b2c" : "b2b";
+  const [audience, setAudience] = useState<"b2c" | "b2b">(defaultAudience ?? mappedSiteAudience);
 
   useEffect(() => {
-    if (!defaultAudience) setAudience(siteAudience);
-  }, [siteAudience, defaultAudience]);
+    if (!defaultAudience) setAudience(mappedSiteAudience);
+  }, [mappedSiteAudience, defaultAudience]);
 
   const b2bPlans = [
     {
