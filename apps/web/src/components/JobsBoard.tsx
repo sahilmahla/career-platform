@@ -3,6 +3,7 @@
 import { ArrowUpRight, FileText, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { JOB_CATEGORY_LABELS, type JobCategory } from "@/modules/jobs/quality";
 
 interface JobItem {
   id: string;
@@ -12,6 +13,7 @@ interface JobItem {
   sourceAttribution: string | null;
   companyName: string;
   title: string;
+  category?: JobCategory;
   location: string | null;
   workMode: string;
   salaryMin: number | null;
@@ -21,6 +23,8 @@ interface JobItem {
   descriptionSnippet: string;
   descriptionText: string;
   postedAt: string | null;
+  qualityScore?: number;
+  freshnessBadge?: string;
 }
 
 function computeClientMatch(resumeText: string, job: JobItem) {
@@ -39,10 +43,12 @@ export function JobsBoard() {
   const [q, setQ] = useState("");
   const [workMode, setWorkMode] = useState("");
   const [source, setSource] = useState("");
+  const [postedDays, setPostedDays] = useState<string>("");
+  const [category, setCategory] = useState<string>("all");
   const [applyTab, setApplyTab] = useState<"all" | "direct" | "external">("all");
+  const [sortBy, setSortBy] = useState<"quality" | "match" | "newest">("quality");
   const [resumeText, setResumeText] = useState("");
   const [resumeLabel, setResumeLabel] = useState<string | null>(null);
-  const [sortByMatch, setSortByMatch] = useState(true);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +60,7 @@ export function JobsBoard() {
       if (saved && saved.trim().length >= 30) {
         setResumeText(saved);
         setResumeLabel("Loaded from your saved resume");
+        setSortBy("match");
       }
     } catch {
       // ignore
@@ -101,6 +108,7 @@ export function JobsBoard() {
       const raw = data?.structured?.rawText ?? "";
       setResumeText(raw);
       setResumeLabel(file.name);
+      setSortBy("match");
       try {
         localStorage.setItem("cp_resume_draft", raw);
       } catch {
@@ -113,18 +121,45 @@ export function JobsBoard() {
     }
   }
 
+  // Only show categories that actually contain listings (zero empty tabs).
+  const availableCategories = useMemo(() => {
+    const counts = new Map<JobCategory, number>();
+    for (const j of jobs) {
+      const c = j.category ?? "other";
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [jobs]);
+
   const enriched = useMemo(() => {
+    const nowMs = Date.now();
+    const maxAgeMs = postedDays ? Number(postedDays) * 24 * 60 * 60 * 1000 : null;
+
     const withScores = jobs
       .filter((job) => (applyTab === "all" ? true : (job.applyMode ?? "external") === applyTab))
+      .filter((job) => (category === "all" ? true : (job.category ?? "other") === category))
+      .filter((job) => {
+        if (!maxAgeMs || !job.postedAt) return true;
+        return nowMs - new Date(job.postedAt).getTime() <= maxAgeMs;
+      })
       .map((job) => ({
         job,
         match: resumeText.trim().length >= 30 ? computeClientMatch(resumeText, job) : null,
       }));
-    if (sortByMatch && resumeText.trim().length >= 30) {
-      withScores.sort((a, b) => (b.match?.pct ?? -1) - (a.match?.pct ?? -1));
-    }
+
+    withScores.sort((a, b) => {
+      if (sortBy === "match" && resumeText.trim().length >= 30) {
+        return (b.match?.pct ?? -1) - (a.match?.pct ?? -1);
+      }
+      if (sortBy === "newest") {
+        const ta = a.job.postedAt ? new Date(a.job.postedAt).getTime() : 0;
+        const tb = b.job.postedAt ? new Date(b.job.postedAt).getTime() : 0;
+        return tb - ta;
+      }
+      return (b.job.qualityScore ?? 0) - (a.job.qualityScore ?? 0);
+    });
     return withScores;
-  }, [jobs, resumeText, sortByMatch, applyTab]);
+  }, [jobs, resumeText, sortBy, applyTab, category, postedDays]);
 
   function sendToTailor(job: JobItem) {
     try {
@@ -178,17 +213,6 @@ export function JobsBoard() {
             <UploadCloud className="h-3.5 w-3.5" />
             {uploading ? "Parsing..." : resumeLabel ? "Swap PDF / DOCX" : "Upload PDF / DOCX"}
           </button>
-          {resumeLabel && (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-1.5 text-xs font-medium text-[#111110]">
-              <input
-                type="checkbox"
-                checked={sortByMatch}
-                onChange={(e) => setSortByMatch(e.target.checked)}
-                className="accent-[#163a2e]"
-              />
-              Best match first
-            </label>
-          )}
         </div>
       </div>
 
@@ -204,8 +228,8 @@ export function JobsBoard() {
           type="text"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search title, skill, or company (e.g. Go, Python, React)"
-          className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e] sm:col-span-6"
+          placeholder="Search title, skill, or company (e.g. Go, Product, Finance)"
+          className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e] sm:col-span-4"
         />
         <select
           value={workMode}
@@ -223,9 +247,21 @@ export function JobsBoard() {
           className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-2 text-[13px] text-[#111110] outline-none focus:border-[#163a2e] sm:col-span-2"
         >
           <option value="">All sources</option>
+          <option value="direct">Direct employers</option>
           <option value="remotive">Remotive</option>
           <option value="arbeitnow">Arbeitnow</option>
           <option value="usajobs">USAJOBS</option>
+        </select>
+        <select
+          value={postedDays}
+          onChange={(e) => setPostedDays(e.target.value)}
+          className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-2.5 py-2 text-[13px] text-[#111110] outline-none focus:border-[#163a2e] sm:col-span-2"
+        >
+          <option value="">Any date</option>
+          <option value="1">Last 24 hours</option>
+          <option value="7">Last 7 days</option>
+          <option value="14">Last 14 days</option>
+          <option value="30">Last 30 days</option>
         </select>
         <button
           type="submit"
@@ -235,7 +271,38 @@ export function JobsBoard() {
         </button>
       </form>
 
-      {/* Tabs + meta */}
+      {/* Auto-hiding Category Pills */}
+      {availableCategories.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCategory("all")}
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+              category === "all"
+                ? "border-[#163a2e] bg-[#163a2e] text-white"
+                : "border-[#e2e1dc] bg-white text-[#5c5c57] hover:text-[#111110]"
+            }`}
+          >
+            All ({jobs.length})
+          </button>
+          {availableCategories.map(([cat, count]) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                category === cat
+                  ? "border-[#163a2e] bg-[#163a2e] text-white"
+                  : "border-[#e2e1dc] bg-white text-[#5c5c57] hover:text-[#111110]"
+              }`}
+            >
+              {JOB_CATEGORY_LABELS[cat]} ({count})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Tabs + sort + meta */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5c5c57]">
         <div className="inline-flex rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
           {(["all", "direct", "external"] as const).map((tab) => (
@@ -251,10 +318,21 @@ export function JobsBoard() {
             </button>
           ))}
         </div>
-        <span className="font-mono text-[11px] tabular-nums">
-          {loading ? "Loading..." : `${enriched.length} listings`}
-          {mode === "live" && " · Partner feeds"}
-        </span>
+        <div className="flex items-center gap-3">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="rounded border border-[#e2e1dc] bg-white px-2 py-1 text-xs text-[#111110]"
+          >
+            <option value="quality">Sort: Highest quality</option>
+            <option value="newest">Sort: Newest first</option>
+            {resumeLabel && <option value="match">Sort: Best resume match</option>}
+          </select>
+          <span className="font-mono text-[11px] tabular-nums">
+            {loading ? "Loading..." : `${enriched.length} listings`}
+            {mode === "live" && " · Partner feeds"}
+          </span>
+        </div>
       </div>
 
       {error && (
@@ -282,7 +360,7 @@ export function JobsBoard() {
 
         {!loading && enriched.length === 0 && !error && (
           <div className="p-10 text-center text-[13px] text-[#5c5c57]">
-            No matching listings found. Try broader keywords or paste a job description directly in{" "}
+            No matching listings found. Try broader filters or paste a job description directly in{" "}
             <Link href="/tailor" className="font-medium text-[#163a2e] underline underline-offset-2">
               Tailor
             </Link>
@@ -311,9 +389,15 @@ export function JobsBoard() {
                   <p className="mt-0.5 text-[13px] text-[#5c5c57]">
                     {job.companyName} · {job.location || "Location unspecified"} ·{" "}
                     <span className="capitalize">{job.workMode}</span>
+                    {job.category && ` · ${JOB_CATEGORY_LABELS[job.category]}`}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {job.freshnessBadge && job.freshnessBadge !== "Older" && (
+                    <span className="rounded border border-[#e2e1dc] bg-white px-2 py-0.5 font-mono text-[10px] text-[#5c5c57]">
+                      {job.freshnessBadge}
+                    </span>
+                  )}
                   {match && (
                     <span
                       className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${badgeTone}`}

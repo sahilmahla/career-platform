@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Building2, CheckCircle2, MapPin } from "lucide
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DirectApplyForm } from "@/components/DirectApplyForm";
+import { ReportJobButton } from "@/components/ReportJobButton";
 import { isDatabaseConfigured, query } from "@/lib/db";
 import { fetchFromEnabledSources } from "@/modules/jobs/sync";
 
@@ -260,6 +261,7 @@ export default async function JobDetailPage({
               >
                 Practice interview questions
               </Link>
+              <ReportJobButton jobId={job.id} />
             </div>
           </div>
         </aside>

@@ -138,7 +138,7 @@ export default function HomePage() {
             <ul className="mt-6 divide-y divide-[#e2e1dc] border-y border-[#e2e1dc] text-[13px]">
               {[
                 { href: "/jobs", title: "Direct & Matched Job Board", meta: "On-platform detail pages" },
-                { href: "/resume", title: "Resume Studio", meta: "3 templates · PDF & DOCX" },
+                { href: "/resume", title: "Resume Studio", meta: "8 templates · Client DOCX & PDF" },
                 { href: "/tailor", title: "Evidence-Locked Tailorer", meta: "Zero invented metrics" },
                 { href: "/interview", title: "Interview Prep", meta: "Role Q&A + STAR rubric" },
                 { href: "/roadmap", title: "Skill-Gap Roadmaps", meta: "Free resources & projects" },

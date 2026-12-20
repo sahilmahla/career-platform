@@ -52,6 +52,7 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 		// Public read/stateless routes
 		v1.Get("/pricing", s.handlePricing)
 		v1.Post("/ats/analyze", s.handleAtsAnalyze)
+		v1.Post("/ats/audit", s.handleAtsAudit)
 		v1.Post("/employer/shortlist", s.handleShortlistBatch)
 		v1.Post("/billing/webhooks/paddle", s.handlePaddleWebhook)
 
@@ -183,6 +184,30 @@ func (s *Server) handleAtsAnalyze(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result := scoring.Evaluate("", req.ResumeText, req.JobDescription, req.MustHaveSkills, false)
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleAtsAudit(w http.ResponseWriter, r *http.Request) {
+	if !s.limiter.Allow("ats:" + r.RemoteAddr) {
+		writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Too many requests. Please wait a minute.")
+		return
+	}
+
+	var req struct {
+		ResumeText     string   `json:"resumeText"`
+		JobDescription string   `json:"jobDescription"`
+		MustHaveSkills []string `json:"mustHaveSkills"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 512*1024)).Decode(&req); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_json", "Request body must be valid JSON.")
+		return
+	}
+	if len(strings.TrimSpace(req.ResumeText)) < 30 {
+		writeError(w, r, http.StatusBadRequest, "validation_error", "Resume text must be at least 30 characters.")
+		return
+	}
+
+	result := scoring.AnalyzeDetailed(req.ResumeText, req.JobDescription, req.MustHaveSkills)
 	writeJSON(w, http.StatusOK, result)
 }
 

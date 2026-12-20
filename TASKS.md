@@ -57,9 +57,9 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 
 ## Phase 4 — Complete B2C Candidate Experience
 
-- [x] `P4-1` **Free PDF/DOCX ATS Analyzer** (`/` + `/ats-checker/[role]`) styled in Editorial Utility with real file upload and transparent breakdown.
-- [~] `P4-2` **Job Discovery (`/jobs`) & Detail (`/jobs/[id]`):** `All jobs` / `Direct Apply Only` / `Partner Feeds` tabs, resume match % ranking, full on-platform detail & Direct Apply form, loading skeletons. *Pending:* live DB seeding & report-scam endpoint.
-- [x] `P4-3` **Resume Studio (`/resume`):** 50/50 split editor + letter-ratio `.resume-sheet`, 3 ATS-safe templates, real server-side DOCX export + print PDF export.
+- [~] `P4-1` **Free PDF/DOCX ATS Analyzer** (`/` + `/ats-checker/[role]`) styled in Editorial Utility with real file upload and transparent breakdown. *Upgraded v2 spec planned below (`F2` Best-in-Class ATS Resume Checker).*
+- [~] `P4-2` **Job Discovery (`/jobs`) & Detail (`/jobs/[id]`):** `All jobs` / `Direct Apply Only` / `Partner Feeds` tabs, resume match % ranking, full on-platform detail & Direct Apply form, loading skeletons. *Upgraded v2 spec planned below (`F1` Job Board Engine).*
+- [~] `P4-3` **Resume Studio (`/resume`):** 50/50 split editor + letter-ratio `.resume-sheet`, 3 ATS-safe templates, real DOCX/PDF export. *Upgraded browser-first builder spec planned below (`F3`).*
 - [x] `P4-4` **Evidence-Locked Tailorer (`/tailor`):** PDF/DOCX upload + side-by-side fact-linked diff view.
 - [x] `P4-5` **Interview Studio (`/interview`):** role-specific technical, gap, architecture, and behavioral Q&A + STAR rubric evaluator.
 - [x] `P4-6` **Skill-Gap Roadmaps (`/roadmap`):** Beginner/Intermediate/Advanced roadmap with free official links, portfolio projects, and browser progress tracking.
@@ -118,6 +118,59 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - [ ] `P9-4` Wire Sentry (PII scrubbed) + hosted uptime monitor on `/readyz` and `/`.
 - [ ] `P9-5` Live end-to-end smoke test against PostgreSQL + Paddle sandbox webhook + refund check.
 - [ ] `P9-6` Soft launch & announce publicly.
+
+---
+
+## Planned Feature Upgrades (One-by-One Spec Before Next Build)
+
+### Feature 1 — Best-in-Class Job Board Engine (`F1`)
+
+- **Core rule (anti-middleman):** Every listing resolves to either **on-platform Direct Apply** or the **actual employer's direct career URL** — never redirect chains through spammy middleman job aggregators.
+- **Launch category strategy:** Multi-category **schema/architecture from Day 1**, seeded & marketed first in **high-signal white-collar categories** (Engineering, Data/AI, Product, Design, Marketing, Sales, Finance, Operations, HR, Support). Category filters auto-hide empty categories.
+- [x] `F1-1` **Universal Source Adapter Interface (`services/api/internal/jobs`):** Implemented source types (`direct`, `employer_ats_sync`, `curated_direct`, `public_api`, `licensed_feed`), middleman host blocker, and `expire_jobs` worker handler. *Pending:* live employer ATS XML/JSON fetcher & admin quick-add form.
+- [x] `F1-2` **Canonical Deduplication & Quality Scoring:** Implemented trust-priority dedup (`direct > employer_ats_sync > curated_direct > licensed_feed > public_api`), white-collar category classifier, `quality_score`, and `freshness_badge` in Go & web (+ unit tests).
+- [~] `F1-3` **Smart Expiry & Liveness Engine (`expire_jobs` worker):** Policy & DB expiry worker implemented (`missing_runs >= 2`, 30d/45d TTL, 2+ community reports), plus `/jobs/[id]` **Report expired/suspicious** UI & `/api/jobs/[id]/report` route. *Pending:* 24h outbound `HEAD`/`GET` liveness cron.
+- [x] `F1-4` **Rich Discovery UX (`/jobs`):** Auto-hiding category pills, posted-date window filter, Apply Type tabs, sort toggle (`Highest quality` / `Newest` / `Best resume match`), quality/freshness badges, and resume match % ranking.
+
+---
+
+### Feature 2 — Best-in-Class ATS Resume Checker (`F2`)
+
+- **Execution model (Hybrid — tiny server load, zero fluff):** Deterministic Go + web engine (`~2–10 ms` CPU per check).
+- [x] `F2-1` **Two-Mode Checker (No-JD General Audit + Targeted JD Match):** Live toggle on `AtsChecker` and `/api/ats/analyze`.
+- [x] `F2-2` **Real "What the ATS Actually Sees" Parse Simulator:** Dedicated tab showing raw reading-order extracted text + parser warnings.
+- [x] `F2-3` **Weighted, Transparent 5-Pillar Scoring Rubric:** Implemented in Go (`internal/scoring/audit.go`) and web (`modules/ats/analyzer.ts`) — Format 20%, Hard Skills/Must-Haves 35%, Alignment/Scope 15%, Impact/Bullets 20%, Completeness 10%.
+- [x] `F2-4` **Anti-AI-Spam & "Claim vs. Proof" Consistency Audit:** Dedicated tab flagging skills listed in *Skills* with zero mentions in *Experience/Projects*, plus passive bullet detector.
+- [x] `F2-5` **Actionable Priority Fixes & One-Click Handoff:** Instant buttons to `/tailor`, `/resume`, `/roadmap`, plus printable report view.
+- [x] `F2-6` **Re-Scan Delta:** Tracks previous scan score in `localStorage` and shows `+X pts vs last scan` delta.
+- [~] `F2-7` **Golden Test Corpus & Shareable Report:** Unit tests added in Go & web; printable report ready. *Pending:* 15+ synthetic binary PDF/DOCX fixture files.
+
+---
+
+### Feature 3 — Browser-First Resume Studio (`F3`)
+
+- **Execution model (95% client-side — zero server export compute):**
+- [x] `F3-1` **Structured Full Resume Builder:** Header/headline/contact, Summary, Experience (role/company/location/dates/bullets), Projects, Grouped Skills, Education, Certifications, Languages.
+- [x] `F3-2` **Section Order, Visibility Toggles & Page-Fit Controls:** Move up/down reordering, hide/show toggles, **A4 vs. US Letter**, density (`compact/regular/roomy`), accent swatches, and live word/metric/page-overflow pill.
+- [x] `F3-3` **8 Distinct ATS-Safe Templates:** *Classic Serif*, *Modern Forest*, *Executive Minimal*, *Harvard Graduate*, *Compact Technical*, *Two-Column Safe*, *Sales & Impact*, *Product Editorial*.
+- [x] `F3-4` **100% Client-Side Export Engine:** Browser-side `.docx` export (`docx` `Packer.toBlob`), vector `@media print` PDF export, JSON backup/restore, and plain-text copy.
+- [x] `F3-5` **Multiple Named Versions:** Create, switch, duplicate, delete versions autosaved to `localStorage` (+ optional cloud sync button).
+- [x] `F3-6` **Live Embedded ATS Hygiene Pill & Action-Verb Helper:** Real-time word/metric/passive-verb/page pill and toggleable action-verb bank.
+
+### Feature 4 — Browser-First Interview Prep Studio (`F4`)
+
+- [x] `F4-1` **Targeted Mock Deck Generator:** Technical, gap-focused, architecture, and behavioral questions from JD + resume.
+- [x] `F4-2` **Practice Modes (Timer + Voice Dictation):** 90s / 2m / 3m countdown timer + browser-native Web Speech API dictation (zero audio uploaded to servers).
+- [x] `F4-3` **STAR Rubric Evaluator:** Coverage beats, word count, strengths, and concrete improvement notes.
+- [x] `F4-4` **Reusable Personal Story Bank:** Save, delete, and tag core stories (*Leadership, Conflict, Failure, Scale & Impact, Ambiguity, Ownership*) in browser storage.
+- [x] `F4-5` **Readiness Status, Questions-to-Ask & Export:** Per-question status (`Not started / Practicing / Ready`), interviewer questions checklist, and JSON export.
+
+### Feature 5 — Browser-First Application Tracker & Job-Search CRM (`F5`)
+
+- [x] `F5-1` **Dual View (Kanban Board + Dense Table):** `Saved → Applied → Screening → Interview → Offer → Rejected → Archived`.
+- [x] `F5-2` **CRM Metadata:** Recruiter/contact, salary target, resume version used, follow-up date with **Overdue / Today** badges, and notes.
+- [x] `F5-3` **Conversion Funnel Analytics:** Active pipeline, Applied→Screen %, Applied→Interview %, and overdue count.
+- [x] `F5-4` **Search, Status Filter & Backup:** Live search, stage filter, CSV export, JSON backup export & restore import.
 
 ---
 

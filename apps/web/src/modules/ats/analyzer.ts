@@ -1,6 +1,7 @@
 /**
- * Deterministic, zero-cost, explainable ATS & Job-Fit Analyzer (det-v1).
- * Runs 100% locally with zero LLM calls, zero hallucinations, and exact evidence.
+ * Deterministic, explainable ATS & Resume Audit engine (det-v2).
+ * Runs with zero LLM calls, zero hallucinations, exact line evidence,
+ * and Claim-vs-Proof consistency checks.
  */
 
 export interface AtsBucket {
@@ -12,11 +13,42 @@ export interface AtsBucket {
 }
 
 export interface AtsAnalysisResult {
-  engineVersion: "det-v1";
+  engineVersion: "det-v1" | "det-v2";
   overallScore: number;
   buckets: AtsBucket[];
   matchedKeywords: string[];
   missingKeywords: string[];
+  suggestions: string[];
+}
+
+export interface AtsPillarV2 {
+  key: "format" | "skills" | "alignment" | "impact" | "completeness";
+  label: string;
+  score: number;
+  max: number;
+  status: "strong" | "moderate" | "weak";
+  detail: string;
+}
+
+export interface AtsParseIssue {
+  severity: "high" | "medium" | "low";
+  code: string;
+  message: string;
+}
+
+export interface AtsAuditV2Result {
+  engineVersion: "det-v2";
+  mode: "general" | "targeted";
+  overallScore: number;
+  pillars: AtsPillarV2[];
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  claimedNotProven: string[];
+  weakBullets: string[];
+  parseIssues: AtsParseIssue[];
+  rawReadingPreview: string;
+  wordCount: number;
+  metricCount: number;
   suggestions: string[];
 }
 
@@ -59,7 +91,25 @@ const KNOWN_MULTI_WORD_SKILLS = [
   "amazon web services",
   "github actions",
   "row level security",
+  "a/b testing",
+  "power bi",
 ];
+
+const SKILL_ALIASES: Record<string, string> = {
+  k8s: "kubernetes",
+  postgres: "postgresql",
+  psql: "postgresql",
+  golang: "go",
+  js: "javascript",
+  ts: "typescript",
+  py: "python",
+  "amazon web services": "aws",
+  "google cloud": "gcp",
+  cicd: "ci/cd",
+  nodejs: "node.js",
+  nextjs: "next.js",
+  reactjs: "react",
+};
 
 const SECTION_PATTERNS: Array<{ name: string; regex: RegExp }> = [
   { name: "Summary", regex: /\b(summary|objective|profile|about)\b/i },
@@ -67,6 +117,10 @@ const SECTION_PATTERNS: Array<{ name: string; regex: RegExp }> = [
   { name: "Education", regex: /\b(education|academic|degree|university)\b/i },
   { name: "Skills", regex: /\b(skills|technologies|tech stack|tools|competencies)\b/i },
 ];
+
+const PASSIVE_BULLET_RE = /^(?:[-•*]\s*)?(responsible for|helped with|worked on|assisted with|tasked with|participated in)\b/i;
+const METRIC_RE = /\b\d+%|\$\d+|\b\d+(?:\.\d+)?\s*(users|requests|ms|x|hours|days|projects|engineers|clients|customers)\b/gi;
+const YEARS_RE = /\b(\d{1,2})\+?\s*(?:years?|yrs?)\s+(?:of\s+)?experience\b/i;
 
 function normalize(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -76,30 +130,46 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function canonical(term: string): string {
+  const lower = term.toLowerCase().trim();
+  return SKILL_ALIASES[lower] ?? lower;
+}
+
 function containsTerm(haystack: string, term: string): boolean {
   const escaped = escapeRegex(term);
   return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i").test(haystack);
 }
 
+function matchesWithAlias(haystack: string, term: string): boolean {
+  const c = canonical(term);
+  if (containsTerm(haystack, c)) return true;
+  for (const [alias, target] of Object.entries(SKILL_ALIASES)) {
+    if (target === c && containsTerm(haystack, alias)) return true;
+  }
+  return false;
+}
+
 export function extractJobKeywords(jobDescription: string, limit = 24): string[] {
   const normalized = normalize(jobDescription);
+  const reqIdx = normalized.search(/\b(requirements|qualifications|must[- ]have)\b/);
+  const reqSlice = reqIdx >= 0 ? normalized.slice(reqIdx) : "";
   const scored = new Map<string, number>();
 
   for (const phrase of KNOWN_MULTI_WORD_SKILLS) {
     if (containsTerm(normalized, phrase)) {
-      scored.set(phrase, (scored.get(phrase) ?? 0) + 5);
+      const weight = reqSlice && containsTerm(reqSlice, phrase) ? 8 : 5;
+      scored.set(phrase, (scored.get(phrase) ?? 0) + weight);
     }
   }
 
   const tokens = normalized.match(/[a-z][a-z0-9+#.-]{1,28}/g) ?? [];
   for (const raw of tokens) {
-    const token = raw.replace(/[.,-]+$/g, "");
-    if (token.length < 2 || STOPWORDS.has(token)) continue;
-    if (/^\d+$/.test(token)) continue;
-    scored.set(token, (scored.get(token) ?? 0) + 1);
+    const token = canonical(raw.replace(/[.,-]+$/g, ""));
+    if (token.length < 2 || STOPWORDS.has(token) || /^\d+$/.test(token)) continue;
+    const bonus = reqSlice && containsTerm(reqSlice, token) ? 2 : 1;
+    scored.set(token, (scored.get(token) ?? 0) + bonus);
   }
 
-  // Keep terms mentioned at least twice, or known phrases / technical tokens (c++, c#, .js, sql, go, aws, api).
   const techShort = new Set(["go", "c++", "c#", "sql", "aws", "gcp", "api", "css", "html", "git", "llm", "etl", "qa"]);
   return [...scored.entries()]
     .filter(([term, count]) => count >= 2 || KNOWN_MULTI_WORD_SKILLS.includes(term) || techShort.has(term) || /[+#.]/.test(term))
@@ -108,133 +178,288 @@ export function extractJobKeywords(jobDescription: string, limit = 24): string[]
     .map(([term]) => term);
 }
 
-export function analyzeResumeAgainstJob(
-  resumeText: string,
-  jobDescription: string,
-): AtsAnalysisResult {
+function splitSkillsAndExperience(text: string): { skillsText: string; expText: string } {
+  const lines = text.split("\n");
+  const skills: string[] = [];
+  const exp: string[] = [];
+  let section: "" | "skills" | "exp" | "other" = "";
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^(technical\s+)?skills\b/i.test(line)) {
+      section = "skills";
+      skills.push(line);
+      continue;
+    }
+    if (/^(work\s+)?experience\b|^projects\b/i.test(line)) {
+      section = "exp";
+      continue;
+    }
+    if (section === "skills" && /^(education|certifications?|awards?|languages?|summary|profile)\b/i.test(line)) {
+      section = "other";
+      continue;
+    }
+    if (section === "skills") skills.push(line);
+    if (section === "exp") exp.push(line);
+  }
+  return { skillsText: skills.join("\n"), expText: exp.join("\n") };
+}
+
+function pillarStatus(score: number, max: number): "strong" | "moderate" | "weak" {
+  const ratio = score / max;
+  if (ratio >= 0.78) return "strong";
+  if (ratio >= 0.5) return "moderate";
+  return "weak";
+}
+
+export function runAtsAuditV2(resumeText: string, jobDescription = ""): AtsAuditV2Result {
   const cleanResume = resumeText.trim();
   const cleanJob = jobDescription.trim();
   const normalizedResume = normalize(cleanResume);
-
-  // 1. Keywords & Skills (50 points)
-  const jdKeywords = extractJobKeywords(cleanJob);
-  const matchedKeywords = jdKeywords.filter((kw) => containsTerm(normalizedResume, kw));
-  const missingKeywords = jdKeywords.filter((kw) => !containsTerm(normalizedResume, kw));
-
-  const keywordRatio = jdKeywords.length > 0 ? matchedKeywords.length / jdKeywords.length : 0;
-  const keywordScore = Math.round(keywordRatio * 50);
-
-  // 2. Standard ATS Sections (20 points)
-  const foundSections = SECTION_PATTERNS.filter((s) => s.regex.test(cleanResume)).map((s) => s.name);
-  const missingSections = SECTION_PATTERNS.filter((s) => !s.regex.test(cleanResume)).map((s) => s.name);
-  const sectionScore = Math.round((foundSections.length / SECTION_PATTERNS.length) * 20);
-
-  // 3. Readability & Evidence (15 points)
+  const mode: "general" | "targeted" = cleanJob.length >= 30 ? "targeted" : "general";
   const wordCount = cleanResume.split(/\s+/).filter(Boolean).length;
-  const hasMetrics = /\b\d+%|\$\d+|\b\d+\s*(users|requests|ms|x|hours|days|projects|engineers|clients)\b/i.test(
-    cleanResume,
-  );
-  let readabilityScore = 0;
-  if (wordCount >= 200 && wordCount <= 950) readabilityScore += 9;
-  else if (wordCount >= 100 && wordCount <= 1200) readabilityScore += 5;
-  else readabilityScore += 2;
-  if (hasMetrics) readabilityScore += 6;
 
-  // 4. Formatting & Parseability Risks (15 points)
-  let formattingScore = 15;
-  const formattingIssues: string[] = [];
-  if (/\t.*\|.*\|/.test(cleanResume) || /^\s*\|.+\|\s*$/m.test(cleanResume)) {
-    formattingScore -= 5;
-    formattingIssues.push("table-like pipe formatting detected (can confuse ATS parsers)");
+  // 1. Parseability & Format (20 pts)
+  const parseIssues: AtsParseIssue[] = [];
+  let formatScore = 20;
+  if (wordCount < 100) {
+    formatScore -= 8;
+    parseIssues.push({
+      severity: "high",
+      code: "short_text",
+      message: "Very little selectable text detected (possible scanned image PDF or short draft).",
+    });
+  }
+  if (/\t.*\|.*\|/.test(cleanResume) || (cleanResume.match(/\|/g) ?? []).length >= 10) {
+    formatScore -= 5;
+    parseIssues.push({
+      severity: "medium",
+      code: "column_table_risk",
+      message: "Dense table/pipe separators found; multi-column tables can scramble ATS reading order.",
+    });
   }
   if (/[^\x00-\x7F\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u00B7]/.test(cleanResume)) {
-    formattingScore -= 3;
-    formattingIssues.push("unusual symbols/icons detected");
+    formatScore -= 3;
+    parseIssues.push({
+      severity: "low",
+      code: "special_glyphs",
+      message: "Decorative icons or unusual Unicode glyphs detected — keep headings plain text.",
+    });
   }
-  if (!/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(cleanResume)) {
-    formattingScore -= 4;
-    formattingIssues.push("no email address found in resume text");
+  const bulletLines = cleanResume
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /^[-•*]\s+\S/.test(l));
+  if (bulletLines.length < 2) {
+    formatScore -= 4;
+    parseIssues.push({
+      severity: "medium",
+      code: "few_bullets",
+      message: "Add crisp bullet points under Experience so recruiters and parsers scan impact quickly.",
+    });
   }
-  formattingScore = Math.max(0, formattingScore);
+  formatScore = Math.max(0, formatScore);
 
-  const buckets: AtsBucket[] = [
+  // 2. Hard Skills & Must-Haves (35 pts)
+  let matchedKeywords: string[] = [];
+  let missingKeywords: string[] = [];
+  let skillsScore = 25;
+  let skillsDetail = "General audit without a target job description.";
+
+  if (mode === "targeted") {
+    const jdKeywords = extractJobKeywords(cleanJob);
+    matchedKeywords = jdKeywords.filter((kw) => matchesWithAlias(normalizedResume, kw));
+    missingKeywords = jdKeywords.filter((kw) => !matchesWithAlias(normalizedResume, kw));
+    const ratio = jdKeywords.length > 0 ? matchedKeywords.length / jdKeywords.length : 0;
+    skillsScore = Math.round(ratio * 35);
+    skillsDetail = `Matched ${matchedKeywords.length} of ${jdKeywords.length} weighted terms (aliases normalized).`;
+  } else {
+    const detected = extractJobKeywords(cleanResume, 18);
+    matchedKeywords = detected;
+    skillsScore = detected.length >= 8 ? 35 : detected.length >= 5 ? 27 : detected.length >= 3 ? 18 : 10;
+    skillsDetail = `Detected ${detected.length} recognizable domain/technical skills.`;
+  }
+
+  // Claim vs. Proof check — split the Skills section directly so single-occurrence skills are checked.
+  const { skillsText, expText } = splitSkillsAndExperience(cleanResume);
+  const claimedNotProven: string[] = [];
+  if (skillsText && expText) {
+    const expLower = normalize(expText);
+    const rawItems = skillsText
+      .replace(/^(technical\s+)?skills\s*[:\-]?\s*/i, "")
+      .split(/[,;\n|•·]+/)
+      .map((s) => s.replace(/^[^:]{1,22}:\s*/, "").trim())
+      .filter((s) => s.length >= 2 && s.length <= 32 && !/^(technical\s+)?skills$/i.test(s));
+    const seen = new Set<string>();
+    for (const raw of rawItems) {
+      const sk = canonical(raw);
+      if (seen.has(sk)) continue;
+      seen.add(sk);
+      if (!matchesWithAlias(expLower, sk)) {
+        claimedNotProven.push(sk);
+      }
+    }
+  }
+
+  // 3. Role Alignment & Scope (15 pts)
+  const yearsMatch = cleanResume.match(YEARS_RE);
+  const years = yearsMatch ? Number(yearsMatch[1]) : 0;
+  let alignScore = 10;
+  if (years >= 1) alignScore = 15;
+  else if (bulletLines.length >= 3 && wordCount >= 180) alignScore = 12;
+  const alignDetail = years > 0
+    ? `Explicit scope signal detected (${years}+ years experience).`
+    : "No explicit years/scope line in summary — clarify seniority level.";
+
+  // 4. Impact & Bullet Quality (20 pts)
+  const metrics = cleanResume.match(METRIC_RE) ?? [];
+  const weakBullets = bulletLines
+    .filter((line) => PASSIVE_BULLET_RE.test(line))
+    .map((line) => line.replace(/^[-•*]\s*/, ""));
+  let impactScore = 6;
+  if (metrics.length >= 3) impactScore += 10;
+  else if (metrics.length >= 1) impactScore += 6;
+  if (weakBullets.length === 0 && bulletLines.length >= 2) impactScore += 4;
+  else if (weakBullets.length >= 3) impactScore -= 2;
+  impactScore = Math.max(0, Math.min(20, impactScore));
+  const impactDetail = `${metrics.length} quantified outcomes · ${weakBullets.length} passive-phrased bullets.`;
+
+  // 5. Completeness & Contact Hygiene (10 pts)
+  const foundSections = SECTION_PATTERNS.filter((s) => s.regex.test(cleanResume)).map((s) => s.name);
+  const missingSections = SECTION_PATTERNS.filter((s) => !s.regex.test(cleanResume)).map((s) => s.name);
+  const hasEmail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(cleanResume);
+  const hasLinkOrPhone = /https?:\/\/|linkedin\.com|github\.com|(?:\+?\d[\s.-]?){9,}/i.test(cleanResume);
+  const completenessScore =
+    (hasEmail ? 4 : 0) +
+    (hasLinkOrPhone ? 2 : 0) +
+    Math.round((foundSections.length / SECTION_PATTERNS.length) * 4);
+
+  const pillars: AtsPillarV2[] = [
     {
-      key: "keywords",
-      label: "Keywords & Skills Match",
-      score: keywordScore,
-      maxScore: 50,
-      explanation:
-        jdKeywords.length === 0
-          ? "Add a more detailed job description to extract skills."
-          : `Matched ${matchedKeywords.length} of ${jdKeywords.length} weighted terms from the job description.`,
+      key: "format",
+      label: "Parseability & Format",
+      score: formatScore,
+      max: 20,
+      status: pillarStatus(formatScore, 20),
+      detail: parseIssues.length === 0 ? "Clean single-column reading order." : `${parseIssues.length} parser warning(s).`,
     },
     {
-      key: "sections",
-      label: "Standard Sections",
-      score: sectionScore,
-      maxScore: 20,
-      explanation:
-        missingSections.length === 0
-          ? `Found all core sections (${foundSections.join(", ")}).`
-          : `Found: ${foundSections.join(", ") || "none"}. Missing: ${missingSections.join(", ")}.`,
+      key: "skills",
+      label: mode === "targeted" ? "Hard Skills & Must-Haves" : "Skills Clarity",
+      score: skillsScore,
+      max: 35,
+      status: pillarStatus(skillsScore, 35),
+      detail: skillsDetail,
     },
     {
-      key: "readability",
-      label: "Length & Measurable Evidence",
-      score: readabilityScore,
-      maxScore: 15,
-      explanation: `${wordCount} words. ${
-        hasMetrics
-          ? "Includes measurable outcomes."
-          : "No numeric outcomes found — add real metrics where truthful (do not invent numbers)."
-      }`,
+      key: "alignment",
+      label: "Role Alignment & Scope",
+      score: alignScore,
+      max: 15,
+      status: pillarStatus(alignScore, 15),
+      detail: alignDetail,
     },
     {
-      key: "formatting",
-      label: "ATS Formatting Safety",
-      score: formattingScore,
-      maxScore: 15,
-      explanation:
-        formattingIssues.length === 0
-          ? "Clean plain text structure with email detected."
-          : `Issues: ${formattingIssues.join("; ")}.`,
+      key: "impact",
+      label: "Impact & Bullet Quality",
+      score: impactScore,
+      max: 20,
+      status: pillarStatus(impactScore, 20),
+      detail: impactDetail,
+    },
+    {
+      key: "completeness",
+      label: "Completeness & Hygiene",
+      score: completenessScore,
+      max: 10,
+      status: pillarStatus(completenessScore, 10),
+      detail: missingSections.length === 0 ? "All standard sections + contact present." : `Missing sections: ${missingSections.join(", ")}.`,
     },
   ];
 
   const suggestions: string[] = [];
   if (missingKeywords.length > 0) {
-    suggestions.push(
-      `If you genuinely have experience with them, reflect these missing terms accurately: ${missingKeywords.slice(0, 8).join(", ")}.`,
-    );
+    suggestions.push(`Reflect these missing terms only where truthful: ${missingKeywords.slice(0, 8).join(", ")}.`);
+  }
+  if (claimedNotProven.length > 0) {
+    suggestions.push(`Claim vs. Proof gap — listed in Skills but absent from Experience/Projects: ${claimedNotProven.slice(0, 6).join(", ")}.`);
+  }
+  if (metrics.length < 2) {
+    suggestions.push("Add real, verifiable numbers to 2–3 key bullets (%, latency, revenue, time saved). Never invent stats.");
+  }
+  if (weakBullets.length > 0) {
+    suggestions.push("Replace passive openings ('Responsible for...', 'Worked on...') with strong action verbs.");
   }
   if (missingSections.length > 0) {
-    suggestions.push(`Add clear section headings for: ${missingSections.join(", ")}.`);
+    suggestions.push(`Add standard headings for: ${missingSections.join(", ")}.`);
   }
-  if (!hasMetrics) {
-    suggestions.push(
-      "Add real, verifiable numbers to 2–3 key bullets (e.g., [ADD METRIC: latency reduced, users served, time saved]). Never invent stats.",
-    );
-  }
-  if (wordCount < 200) {
-    suggestions.push("Your resume text looks short (<200 words). Add concise impact bullets for relevant roles/projects.");
-  } else if (wordCount > 950) {
-    suggestions.push("Consider tightening older or irrelevant bullets (currently >950 words).");
-  }
-  for (const issue of formattingIssues) {
-    suggestions.push(`Fix formatting: ${issue}.`);
+  for (const pi of parseIssues) {
+    if (pi.severity !== "low") suggestions.push(pi.message);
   }
 
-  const overallScore = Math.min(
-    100,
-    buckets.reduce((sum, bucket) => sum + bucket.score, 0),
-  );
+  const overallScore = Math.min(100, pillars.reduce((sum, p) => sum + p.score, 0));
 
   return {
-    engineVersion: "det-v1",
+    engineVersion: "det-v2",
+    mode,
     overallScore,
-    buckets,
+    pillars,
     matchedKeywords,
     missingKeywords,
+    claimedNotProven,
+    weakBullets,
+    parseIssues,
+    rawReadingPreview: cleanResume.slice(0, 2500),
+    wordCount,
+    metricCount: metrics.length,
     suggestions,
+  };
+}
+
+/** Backwards-compatible wrapper used by existing callers and unit tests. */
+export function analyzeResumeAgainstJob(
+  resumeText: string,
+  jobDescription: string,
+): AtsAnalysisResult {
+  const v2 = runAtsAuditV2(resumeText, jobDescription);
+  const byKey = Object.fromEntries(v2.pillars.map((p) => [p.key, p]));
+  const buckets: AtsBucket[] = [
+    {
+      key: "keywords",
+      label: "Keywords & Skills Match",
+      score: Math.round(((byKey.skills?.score ?? 0) / 35) * 50),
+      maxScore: 50,
+      explanation: byKey.skills?.detail ?? "",
+    },
+    {
+      key: "sections",
+      label: "Standard Sections & Scope",
+      score: Math.round((((byKey.alignment?.score ?? 0) + (byKey.completeness?.score ?? 0)) / 25) * 20),
+      maxScore: 20,
+      explanation: byKey.completeness?.detail ?? "",
+    },
+    {
+      key: "readability",
+      label: "Length & Measurable Evidence",
+      score: Math.round(((byKey.impact?.score ?? 0) / 20) * 15),
+      maxScore: 15,
+      explanation: byKey.impact?.detail ?? "",
+    },
+    {
+      key: "formatting",
+      label: "ATS Formatting Safety",
+      score: Math.round(((byKey.format?.score ?? 0) / 20) * 15),
+      maxScore: 15,
+      explanation: byKey.format?.detail ?? "",
+    },
+  ];
+  return {
+    engineVersion: "det-v2",
+    overallScore: v2.overallScore,
+    buckets,
+    matchedKeywords: v2.matchedKeywords,
+    missingKeywords: v2.missingKeywords,
+    suggestions: v2.suggestions,
   };
 }

@@ -26,6 +26,26 @@ func Handlers(pool *pgxpool.Pool) map[string]queue.Handler {
 	return map[string]queue.Handler{
 		"noop":           func(_ context.Context, _ queue.Job) error { return nil },
 		"parse_score_cv": NewParseScoreHandler(pool),
+		"expire_jobs":    NewExpireJobsHandler(pool),
+	}
+}
+
+// NewExpireJobsHandler deactivates stale jobs past expires_at or 30-day TTL.
+func NewExpireJobsHandler(pool *pgxpool.Pool) queue.Handler {
+	return func(ctx context.Context, _ queue.Job) error {
+		_, err := pool.Exec(ctx, `
+			update jobs
+			set is_active = false,
+			    status = case when apply_mode = 'direct' then 'closed' else status end,
+			    updated_at = now()
+			where is_active = true
+			  and (
+			    (expires_at is not null and expires_at < now())
+			    or (posted_at is not null and posted_at < now() - interval '30 days' and source <> 'usajobs')
+			    or (posted_at is not null and posted_at < now() - interval '45 days' and source = 'usajobs')
+			  )
+		`)
+		return err
 	}
 }
 
