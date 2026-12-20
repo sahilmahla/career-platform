@@ -34,12 +34,12 @@ Press **`Cmd+K` / `Ctrl+K`** anywhere in the app to jump across routes.
 - `/resume` — Browser-first Resume Studio (**56 ATS-safe templates**, multi-page Letter/A4 guides, client-side `.docx` & vector PDF export)
 - `/tailor` — Interactive evidence-locked bullet diff with inline edits & 1-click **Send to Resume Studio**
 - `/interview` — Mock Q&A deck, countdown timer, local Web Speech dictation, **STAR Story Bank**, questions-to-ask
-- `/skillmap` — **SkillMap** (8 role blueprints — Backend, AI/LLM, Platform/DevOps, Frontend, Full-Stack, Data, Security, Product — with interactive Skill Map, Curriculum, Topic Drawer, capstones, gap overlay & study logs; `/roadmap` 308-redirects here)
-- `/tracker` — Dual **Kanban Board / Table** CRM with follow-up alerts, funnel stats, CSV/JSON export & import
+- `/skillmap` — **SkillMap** (10 balanced role blueprints / **117 topics** — Backend, AI/LLM, Platform/DevOps, Cloud Architect, QA/SDET, Frontend, Full-Stack, Data, Security, Product — `/roadmap` 308-redirects here)
+- `/tracker` — Dual **Kanban Board / Table** CRM + **Weekly Goal Meter** + **Offer Comparison Calculator** (Year-1, net-after-commute, effective hourly rate)
 - `/ats-checker/[role]` — 14 role-specific static SEO guides with JSON-LD
 
 **Employer / HR (B2B) & Ops**
-- **`/employer`** & **`/employer/onboarding`** — Hiring Dashboard (KPIs, score spread, checklist) & Workspace Setup (DNS TXT, presets, RBAC matrix, retention)
+- **`/employer`**, **`/employer/jobs`** & **`/employer/onboarding`** — Hiring Dashboard, Direct Job Manager (Live/Paused/Closed), and Workspace Setup (DNS TXT, presets, RBAC matrix, retention)
 - `/for-employers` & `/resume-screening/[role]` — Employer overview + 14 B2B recruiter rubric SEO guides
 - `/employer/shortlist` — Bulk PDF/DOCX screening, blind mode, `j`/`k`/`Enter` keyboard nav, Evidence Drawer, print report, CSV export
 - `/employer/post-job` — Direct-apply posting form with knockout screening questions & live card preview
@@ -61,4 +61,4 @@ bash scripts/verify-all.sh
 - **[Master Execution Plan (TASKS.md)](TASKS.md)** — tracked checklist across Phases 0–9 & F1–F5
 - [Current Status](docs/CURRENT-STATUS.md) · [Runbook](docs/RUNBOOK.md) · [B2B Strategy](docs/B2B-STRATEGY.md)
 - [Business Analysis](docs/BUSINESS-ANALYSIS.md) · [Database Schema](docs/DATABASE-SCHEMA.md) · [Security](docs/SECURITY.md)
-- [OpenAPI v0.4.0](services/api/openapi.yaml)
+- [OpenAPI v0.5.0](services/api/openapi.yaml)

@@ -3,6 +3,7 @@
 import { ArrowUpRight, FileText, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { JobAlertsManager } from "@/components/JobAlertsManager";
 import { JOB_CATEGORY_LABELS, type JobCategory } from "@/modules/jobs/quality";
 
 interface JobItem {
@@ -247,6 +248,8 @@ export function JobsBoard() {
           </button>
         </div>
       </div>
+
+      <JobAlertsManager initialQuery={q} />
 
       {/* Filters */}
       <form

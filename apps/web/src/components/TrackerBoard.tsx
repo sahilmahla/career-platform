@@ -2,6 +2,7 @@
 
 import { Calendar, Download, LayoutGrid, List, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { OfferComparePanel } from "@/components/OfferComparePanel";
 
 type Status = "saved" | "applied" | "screening" | "interview" | "offer" | "rejected" | "archived";
 
@@ -36,6 +37,8 @@ export function TrackerBoard() {
   const [items, setItems] = useState<ApplicationItem[]>([]);
   const [mode, setMode] = useState<"account" | "local">("local");
   const [view, setView] = useState<"table" | "kanban">("kanban");
+  const [section, setSection] = useState<"pipeline" | "offers">("pipeline");
+  const [weeklyGoal, setWeeklyGoal] = useState(5);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
@@ -222,9 +225,52 @@ export function TrackerBoard() {
   const reachedScreening = items.filter((i) => ["screening", "interview", "offer"].includes(i.status)).length;
   const reachedInterview = items.filter((i) => ["interview", "offer"].includes(i.status)).length;
   const overdueCount = items.filter((i) => followUpState(i.followUpDate) === "overdue").length;
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const appliedThisWeek = items.filter((i) => i.status !== "saved" && i.status !== "archived" && i.updatedAt >= weekAgo).length;
+  const goalPct = Math.min(100, Math.round((appliedThisWeek / Math.max(1, weeklyGoal)) * 100));
 
   return (
     <div className="space-y-5">
+      {/* Top Section Switcher & Weekly Goal Meter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onClick={() => setSection("pipeline")}
+            className={`rounded-[4px] px-3 py-1.5 ${section === "pipeline" ? "bg-white text-[#111110]" : "text-[#5c5c57]"}`}
+          >
+            Application Pipeline
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection("offers")}
+            className={`rounded-[4px] px-3 py-1.5 ${section === "offers" ? "bg-white text-[#111110]" : "text-[#5c5c57]"}`}
+          >
+            Offer Compare
+          </button>
+        </div>
+        <div className="flex items-center gap-2.5 rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">Weekly goal</span>
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[#f2f2ee]">
+            <div className="h-full rounded-full bg-[#163a2e]" style={{ width: `${goalPct}%` }} />
+          </div>
+          <span className="font-mono text-[11px] font-semibold text-[#111110] tabular-nums">{appliedThisWeek}/</span>
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={weeklyGoal}
+            onChange={(e) => setWeeklyGoal(Math.max(1, Number(e.target.value) || 5))}
+            aria-label="Weekly application goal"
+            className="w-11 rounded border border-[#e2e1dc] bg-[#fafaf8] px-1 py-0.5 text-center font-mono text-[11px] tabular-nums"
+          />
+        </div>
+      </div>
+
+      {section === "offers" ? (
+        <OfferComparePanel />
+      ) : (
+        <>
       {/* Conversion Funnel Analytics */}
       <div className="panel grid grid-cols-2 divide-x divide-y divide-[#e2e1dc] overflow-hidden sm:grid-cols-4 sm:divide-y-0">
         {[
@@ -402,6 +448,8 @@ export function TrackerBoard() {
             </tbody>
           </table>
         </div>
+      )}
+        </>
       )}
     </div>
   );

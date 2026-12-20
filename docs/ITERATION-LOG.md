@@ -43,6 +43,16 @@ Summary of twenty concrete engineering, product, UX, SEO, mobile, privacy, and s
 | **W5** | Containers & Single-Command Verification | `compose.yml` lacked memory caps & API healthcheck; Dockerfiles lacked `HEALTHCHECK`; no one-command CI-parity script. | Added `mem_limit` (`512m` DB / `256m` API & worker), `restart: unless-stopped` on full profile, `HEALTHCHECK` in `Dockerfile` & `Dockerfile.api`, and `scripts/verify-all.sh` (ShellCheck-clean). |
 | **W6** | End-to-End Verification & Docs Sync | Needed full verification sweep and synced docs after hardening wave. | Verified `scripts/verify-all.sh` (Go `-race`, 22/22 web tests, 70/70 static pages, Gitleaks, ShellCheck), desktop/mobile CDP sweep (`0` overflow, `0` console exceptions), RSS HTTP headers, visual screenshots, and PR #14 CI. |
 
+## Deep Feature & Scale Waves (`A`–`E`, PRs #15–#18)
+
+| Wave | PR | Area | Improvement Shipped |
+|---|---|---|---|
+| **A** | #15 | SkillMap 10-Track Expansion (`/skillmap`) | Expanded from 8 uneven tracks (74 topics) to **10 balanced blueprints (117 topics, 41 phases)** with `>= 10` topics each: added **Cloud / Solutions Architect** (10) and **QA / SDET** (10); deepened Frontend (`8→12`), Full-Stack (`8→12`), Data Eng (`6→11`), Security (`5→10`), and Product Manager (`5→10`). Crisp 2×5 grid + updated `catalog.test.ts`. |
+| **B** | #16 | B2B Operations (`/employer/jobs` & Inbox v2) | Built `EmployerJobsManager` (`/employer/jobs` with Live/Paused/Closed toggles, share links, applicant counts, sync from `PostJobForm`) and upgraded `ApplicantInbox` v2 (bulk stage moves, slide-over 1–5 scorecard drawer with decision chips, canned email templates, GDPR retention badge + one-click purge). |
+| **C** | #17 | Go Backend Engines (`services/api`, `openapi.yaml` v0.5.0) | Added `internal/tailoring` + `POST /v1/tailor` (evidence-locked, zero invented numbers), opt-in **Greenhouse / Lever / Ashby** public ATS JSON adapters (`internal/jobs/ats_sync.go` with SSRF checks & tests), fixed `ClassifyCategory` for Go/infra/security roles, added GDPR `retention_cleanup` worker, and `GET /v1/companies/{id}/audit-logs`. |
+| **D** | #18 | B2C Offer Compare, Goal Meter & Job Alerts | Built `OfferComparePanel` + `offer-math.ts` (+ test) comparing Year-1, ongoing, net-after-commute, and effective hourly rate inside `/tracker`; added Weekly Application Goal Meter; added `JobAlertsManager` with RSS link inside `/jobs`; wired `cp_offer_compare` and `cp_job_alerts` into GDPR export bundle. |
+| **E** | #18 | Full 22-Route Audit & Docs Sync | Audited all **22** core B2C, B2B, SEO, settings, and legal routes via headless Chromium CDP at `1440×900` and `390×844` (**0 issues, 0 overflow, 0 console exceptions**); inspected SkillMap, `/employer/jobs`, and Offer Compare screenshots; synced `ITERATION-LOG.md`, `CURRENT-STATUS.md`, `TASKS.md`, and `README.md`. |
+
 ## Remaining Live-Environment Prerequisites
 These items require external credentials or infrastructure and cannot be completed offline:
 1. Final brand name & domain (`apps/web/src/config/brand.ts`).
