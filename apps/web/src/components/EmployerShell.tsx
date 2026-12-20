@@ -1,11 +1,12 @@
 "use client";
 
-import { CreditCard, FileSpreadsheet, Inbox, LayoutDashboard, PlusSquare, Settings2 } from "lucide-react";
+import { Briefcase, CreditCard, FileSpreadsheet, Inbox, LayoutDashboard, PlusSquare, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
   { href: "/employer", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/employer/jobs", label: "Posted Jobs", icon: Briefcase },
   { href: "/employer/shortlist", label: "Bulk Shortlists", icon: FileSpreadsheet },
   { href: "/employer/post-job", label: "Post Direct Job", icon: PlusSquare },
   { href: "/employer/applicants", label: "Applicant Inbox", icon: Inbox },

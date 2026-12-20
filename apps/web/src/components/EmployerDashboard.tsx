@@ -33,6 +33,7 @@ interface WorkspaceProfile {
 export function EmployerDashboard() {
   const [applicants, setApplicants] = useState<SavedApplicant[]>([]);
   const [workspace, setWorkspace] = useState<WorkspaceProfile>({});
+  const [postedJobsCount, setPostedJobsCount] = useState(0);
 
   useEffect(() => {
     try {
@@ -44,6 +45,11 @@ export function EmployerDashboard() {
       const rawWs = localStorage.getItem("cp_employer_workspace");
       if (rawWs) {
         setWorkspace(JSON.parse(rawWs) as WorkspaceProfile);
+      }
+      const rawJobs = localStorage.getItem("cp_employer_jobs");
+      if (rawJobs) {
+        const parsed = JSON.parse(rawJobs);
+        if (Array.isArray(parsed)) setPostedJobsCount(parsed.length);
       }
     } catch {
       // ignore invalid local storage
@@ -60,7 +66,7 @@ export function EmployerDashboard() {
     { done: Boolean(workspace.companyName), label: "Configure company name, slug & hiring domain", href: "/employer/onboarding" },
     { done: Boolean(workspace.defaultRubric), label: "Select default role screening rubric", href: "/employer/onboarding" },
     { done: total > 0, label: "Run first bulk PDF/DOCX shortlist & save to Inbox", href: "/employer/shortlist" },
-    { done: false, label: "Publish a direct-apply role with knockout questions", href: "/employer/post-job" },
+    { done: postedJobsCount > 0, label: `Publish a direct-apply role (${postedJobsCount} posted)`, href: postedJobsCount > 0 ? "/employer/jobs" : "/employer/post-job" },
     { done: false, label: "Review blind-screening & retention settings", href: "/privacy" },
   ];
   const checklistDone = checklist.filter((c) => c.done).length;

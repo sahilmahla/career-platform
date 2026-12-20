@@ -79,6 +79,28 @@ export function PostJobForm() {
         message: data.message,
         url: data.job?.url,
       });
+      try {
+        const existingRaw = localStorage.getItem("cp_employer_jobs");
+        const existing = existingRaw ? (JSON.parse(existingRaw) as unknown[]) : [];
+        const record = {
+          id: data.job?.id ?? `role-${Date.now()}`,
+          title: title.trim(),
+          companyName: companyName.trim(),
+          department: department.trim() || undefined,
+          location: location.trim(),
+          workMode,
+          salaryMin: salaryMin ? Number(salaryMin) : undefined,
+          salaryMax: salaryMax ? Number(salaryMax) : undefined,
+          salaryCurrency,
+          mustHaveSkills: mustHaveSkills.split(",").map((s) => s.trim()).filter(Boolean),
+          status: "live",
+          url: data.job?.url,
+          createdAt: new Date().toISOString(),
+        };
+        localStorage.setItem("cp_employer_jobs", JSON.stringify([record, ...existing]));
+      } catch {
+        // ignore storage errors
+      }
     } catch {
       setError("Network error while submitting job.");
     } finally {
