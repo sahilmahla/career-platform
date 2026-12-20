@@ -10,8 +10,8 @@ import {
   matchGapSkillsToRoadmap,
 } from "./catalog";
 
-test("ROLE_ROADMAPS contains 8 distinct tracks with unique IDs and valid HTTPS resources", () => {
-  assert.equal(ROLE_ROADMAPS.length, 8);
+test("ROLE_ROADMAPS contains 10 distinct tracks with >= 10 topics each and valid HTTPS resources", () => {
+  assert.equal(ROLE_ROADMAPS.length, 10);
   const slugs = new Set<string>();
   const phaseIds = new Set<string>();
   const topicIds = new Set<string>();
@@ -20,6 +20,8 @@ test("ROLE_ROADMAPS contains 8 distinct tracks with unique IDs and valid HTTPS r
     assert.ok(!slugs.has(role.slug), `duplicate role slug: ${role.slug}`);
     slugs.add(role.slug);
     assert.ok(role.phases.length >= 3, `${role.slug} needs >= 3 phases`);
+    const roleTopicCount = role.phases.reduce((acc, p) => acc + p.topics.length, 0);
+    assert.ok(roleTopicCount >= 10, `${role.slug} needs >= 10 topics, got ${roleTopicCount}`);
 
     for (const phase of role.phases) {
       assert.ok(!phaseIds.has(phase.id), `duplicate phase id: ${phase.id}`);
