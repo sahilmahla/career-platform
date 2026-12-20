@@ -1,6 +1,7 @@
 import { ROLE_ROADMAPS_1 } from "./roles-data-1";
 import { ROLE_ROADMAPS_2 } from "./roles-data-2";
 import { ROLE_ROADMAPS_3 } from "./roles-data-3";
+import { ROLE_ROADMAPS_4 } from "./roles-data-4";
 import type {
   RoadmapStoreState,
   RoadmapTopic,
@@ -14,6 +15,7 @@ export const ROLE_ROADMAPS: RoleRoadmap[] = [
   ...ROLE_ROADMAPS_1,
   ...ROLE_ROADMAPS_2,
   ...ROLE_ROADMAPS_3,
+  ...ROLE_ROADMAPS_4,
 ];
 
 export const ROADMAP_STORAGE_KEY = "cp_roadmap_v2_state";

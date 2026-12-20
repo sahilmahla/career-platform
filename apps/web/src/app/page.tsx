@@ -141,7 +141,7 @@ export default function HomePage() {
                 { href: "/resume", title: "Resume Studio", meta: "56 templates · Client DOCX & PDF" },
                 { href: "/tailor", title: "Evidence-Locked Tailorer", meta: "Zero invented metrics" },
                 { href: "/interview", title: "Interview Prep", meta: "Role Q&A + STAR rubric" },
-                { href: "/skillmap", title: "SkillMap", meta: "8 role blueprints & tracking" },
+                { href: "/skillmap", title: "SkillMap", meta: "10 role blueprints & tracking" },
                 { href: "/tracker", title: "Application Tracker", meta: "Pipeline + CSV export" },
               ].map((row) => (
                 <li key={row.href}>

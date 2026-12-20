@@ -65,6 +65,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
               { title: "TypeScript Handbook (Official)", url: "https://www.typescriptlang.org/docs/handbook/", type: "docs", cost: "Free" },
             ],
           },
+          {
+            id: "fe-browser-apis",
+            title: "Browser APIs, Storage & Offline Resilience",
+            summary: "Fetch, AbortController, localStorage vs IndexedDB, Web Workers, and file export APIs.",
+            priority: "recommended",
+            estHours: 10,
+            subtopics: ["localStorage vs sessionStorage vs IndexedDB limits & trade-offs","Web Workers for heavy parsing without freezing UI","Blob / File APIs for 100% browser-side DOCX/CSV/JSON export","Service Workers & safe cache invalidation"],
+            practiceTask: "Parse a 5MB CSV inside a Web Worker while keeping a typing input responsive at 60fps.",
+            interviewCheck: "Why does calling JSON.parse on a large localStorage payload block user interaction?",
+            resources: [
+              { title: "MDN Web APIs Guide", url: "https://developer.mozilla.org/en-US/docs/Web/API", type: "docs", cost: "Free" },
+            ],
+          },
         ],
       },
       {
@@ -114,6 +127,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
             interviewCheck: "Why is putting all API responses into global Redux/Zustand state usually harder to maintain?",
             resources: [
               { title: "TanStack Query Documentation", url: "https://tanstack.com/query/latest/docs/framework/react/overview", type: "docs", cost: "Free" },
+            ],
+          },
+          {
+            id: "fe-design-systems",
+            title: "Design Systems, Tokens & Craft",
+            summary: "Reusable tokens, typography scales, consistent spacing, and composable primitives.",
+            priority: "recommended",
+            estHours: 10,
+            subtopics: ["Color/spacing/type CSS variable tokens","Compound component patterns & polymorphic refs","Empty, loading, error & edge-case UI states","Visual hierarchy without heavy shadows or clutter"],
+            practiceTask: "Document Button, Input, Badge, Dialog, and Drawer tokens inside a single design-token CSS sheet.",
+            interviewCheck: "Why should a design system separate semantic tokens (surface, ink) from raw hex values?",
+            resources: [
+              { title: "Radix Primitives Docs", url: "https://www.radix-ui.com/primitives/docs/overview/introduction", type: "docs", cost: "Free" },
             ],
           },
         ],
@@ -167,6 +193,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
               { title: "web.dev Core Web Vitals", url: "https://web.dev/explore/learn-core-web-vitals", type: "guide", cost: "Free" },
             ],
           },
+          {
+            id: "fe-bundling",
+            title: "Build Tooling, Bundlers & Monorepos",
+            summary: "Understand Vite/Turbopack bundling, source maps, tree shaking, and bundle budgets.",
+            priority: "recommended",
+            estHours: 8,
+            subtopics: ["ESM vs CommonJS & package exports maps","Dynamic imports & analyzing bundle weight","Strict ESLint/Biome rules & typecheck CI gates"],
+            practiceTask: "Run a bundle analyzer on your app and lazy-load any library larger than 80 KB gzipped.",
+            interviewCheck: "What prevents a bundler from tree-shaking an unused helper from a third-party package?",
+            resources: [
+              { title: "Vite Official Guide", url: "https://vite.dev/guide/", type: "docs", cost: "Free" },
+            ],
+          },
         ],
       },
       {
@@ -217,6 +256,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
             resources: [
               { title: "Playwright Official Docs", url: "https://playwright.dev/docs/intro", type: "docs", cost: "Free" },
               { title: "OWASP Cross-Site Scripting Prevention", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html", type: "guide", cost: "Free" },
+            ],
+          },
+          {
+            id: "fe-sec-telemetry",
+            title: "Frontend Security, CSP & Real-User Monitoring",
+            summary: "Prevent XSS, prototype pollution, open redirects, and monitor real client errors safely.",
+            priority: "recommended",
+            estHours: 8,
+            subtopics: ["Content Security Policy (CSP), X-Frame-Options & Trusted Types","Safe JSON-LD escaping & URL scheme allowlists","Error boundaries + PII-scrubbed Sentry reporting"],
+            practiceTask: "Audit every dangerouslySetInnerHTML and window.location redirect in your frontend repo.",
+            interviewCheck: "Why does JSON.stringify inside a script tag still require escaping \"<\" characters?",
+            resources: [
+              { title: "MDN Content Security Policy (CSP)", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP", type: "docs", cost: "Free" },
             ],
           },
         ],
@@ -278,6 +330,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
               { title: "Full Stack Open (Univ. of Helsinki)", url: "https://fullstackopen.com/en/", type: "course", cost: "Free" },
             ],
           },
+          {
+            id: "fs-api-contracts",
+            title: "API Contracts, OpenAPI & Versioning",
+            summary: "Keep frontend and backend synchronized with clear error envelopes and zero silent breakage.",
+            priority: "core",
+            estHours: 10,
+            subtopics: ["REST resource modeling & cursor pagination","OpenAPI 3.1 specs & generated types","Backwards-compatible field rollouts"],
+            practiceTask: "Write an OpenAPI spec for your main CRUD resource and test mismatch errors.",
+            interviewCheck: "How do you safely rename a JSON response field used by an active web app?",
+            resources: [
+              { title: "Google Cloud API Design Guide", url: "https://cloud.google.com/apis/design", type: "guide", cost: "Free" },
+            ],
+          },
         ],
       },
       {
@@ -318,6 +383,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
             resources: [
               { title: "web.dev Learn Accessibility", url: "https://web.dev/learn/accessibility", type: "course", cost: "Free" },
               { title: "web.dev Core Web Vitals", url: "https://web.dev/explore/learn-core-web-vitals", type: "guide", cost: "Free" },
+            ],
+          },
+          {
+            id: "fs-realtime",
+            title: "Real-Time UX: Polling, SSE & WebSockets",
+            summary: "Pick the simplest push mechanism for live progress bars, notifications, and collaboration.",
+            priority: "optional",
+            estHours: 8,
+            subtopics: ["Short polling vs Server-Sent Events (SSE) vs WebSockets","Reconnection backoff & stale-tab handling","Optimistic UI + conflict resolution basics"],
+            practiceTask: "Stream background job status updates to the browser using SSE with clean reconnect.",
+            interviewCheck: "When is Server-Sent Events (SSE) a simpler and better choice than WebSockets?",
+            resources: [
+              { title: "MDN Server-Sent Events", url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events", type: "docs", cost: "Free" },
             ],
           },
         ],
@@ -362,6 +440,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
               { title: "OWASP File Upload Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html", type: "guide", cost: "Free" },
             ],
           },
+          {
+            id: "fs-billing-webhooks",
+            title: "Payments, Subscriptions & Webhook Idempotency",
+            summary: "Integrate Merchant-of-Record / Stripe checkouts safely without double-granting access.",
+            priority: "recommended",
+            estHours: 10,
+            subtopics: ["HMAC signature checks & replay protection","Idempotent billing_events ledger","Entitlement checks server-side (never client-only)"],
+            practiceTask: "Verify a signed webhook payload and return 200 idempotently on duplicate event IDs.",
+            interviewCheck: "Why must subscription entitlement gates always run on the server instead of React state?",
+            resources: [
+              { title: "Stripe Webhooks Best Practices", url: "https://docs.stripe.com/webhooks/best-practices", type: "guide", cost: "Free" },
+            ],
+          },
         ],
       },
       {
@@ -402,6 +493,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
             resources: [
               { title: "GitHub Actions Quickstart", url: "https://docs.github.com/en/actions/get-started/quickstart", type: "docs", cost: "Free" },
               { title: "Playwright Intro", url: "https://playwright.dev/docs/intro", type: "docs", cost: "Free" },
+            ],
+          },
+          {
+            id: "fs-edge-cache",
+            title: "Caching, Rate Limiting & Edge Delivery",
+            summary: "Serve fast pages cheaply using Cache-Control, CDN edge rules, gzip, and bounded limits.",
+            priority: "recommended",
+            estHours: 8,
+            subtopics: ["Cache-Control, ETag & stale-while-revalidate","Bounded per-IP rate limiting (zero Redis needed at small scale)","Gzip/Brotli compression & image sizing"],
+            practiceTask: "Add s-maxage caching on a public feed and measure origin hit reduction.",
+            interviewCheck: "What happens if you accidentally send Cache-Control: public on an authenticated /api/me route?",
+            resources: [
+              { title: "MDN HTTP Caching", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching", type: "docs", cost: "Free" },
             ],
           },
         ],
@@ -463,6 +567,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
               { title: "Data Engineering Zoomcamp", url: "https://github.com/DataTalksClub/data-engineering-zoomcamp", type: "course", cost: "Free" },
             ],
           },
+          {
+            id: "de-python-eng",
+            title: "Python Data Engineering & Testing",
+            summary: "Clean modular ETL code with type hints, pytest fixtures, chunked streaming, and uv.",
+            priority: "core",
+            estHours: 12,
+            subtopics: ["Streaming generators & memory-bounded reads","Pydantic / Pandera schema validation","Unit testing transforms on tiny golden DataFrames","Packaging cleanly with uv"],
+            practiceTask: "Write a chunked JSON-to-Parquet converter with unit tests covering malformed rows.",
+            interviewCheck: "Why does reading a 10 GB JSON file with json.load() crash a 4 GB container?",
+            resources: [
+              { title: "uv Official Docs", url: "https://docs.astral.sh/uv/", type: "docs", cost: "Free" },
+            ],
+          },
         ],
       },
       {
@@ -489,6 +606,32 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
             resources: [
               { title: "DuckDB Official Documentation", url: "https://duckdb.org/docs/", type: "docs", cost: "Free" },
               { title: "Apache Iceberg Documentation", url: "https://iceberg.apache.org/docs/latest/", type: "docs", cost: "Free" },
+            ],
+          },
+          {
+            id: "de-warehouses",
+            title: "Cloud Data Warehouses & Compute Sizing",
+            summary: "Separate storage from compute, cluster keys, materialized views, and scan pruning.",
+            priority: "core",
+            estHours: 12,
+            subtopics: ["Snowflake / BigQuery / ClickHouse execution models","Clustering keys vs partitioning & pruning metrics","Materialized views vs incremental tables","Auto-suspend & warehouse right-sizing"],
+            practiceTask: "Compare full-table scan vs partitioned/clustered scan cost for a 30-day rolling query.",
+            interviewCheck: "Why is SELECT * on a wide columnar table drastically more expensive than selecting 3 columns?",
+            resources: [
+              { title: "ClickHouse Official Docs", url: "https://clickhouse.com/docs", type: "docs", cost: "Free" },
+            ],
+          },
+          {
+            id: "de-cdc",
+            title: "Change Data Capture (CDC) & API Extraction",
+            summary: "Capture row-level inserts/updates/deletes without hammering production OLTP databases.",
+            priority: "recommended",
+            estHours: 10,
+            subtopics: ["Log-based CDC (Postgres WAL / Debezium) vs polling updated_at","Capturing hard deletes safely","API pagination, rate limits & checkpoint state"],
+            practiceTask: "Design an incremental extractor handling soft deletes and API 429 Retry-After headers.",
+            interviewCheck: "What critical data event does polling WHERE updated_at > last_sync always miss?",
+            resources: [
+              { title: "Debezium CDC Documentation", url: "https://debezium.io/documentation/", type: "docs", cost: "Free" },
             ],
           },
         ],
@@ -533,6 +676,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
               { title: "Great Expectations Documentation", url: "https://docs.greatexpectations.io/", type: "docs", cost: "Free" },
             ],
           },
+          {
+            id: "de-bi-semantic",
+            title: "Semantic Layer, BI & Reverse ETL",
+            summary: "Define metrics once so Finance, Product, and Sales never show three different revenue numbers.",
+            priority: "recommended",
+            estHours: 8,
+            subtopics: ["Metric definitions as versioned code","Self-serve BI (Metabase / Superset) design","Reverse ETL pitfalls & idempotent CRM syncs"],
+            practiceTask: "Write a documented KPI glossary defining MRR, Net Churn, and Activation exactly once in SQL.",
+            interviewCheck: "Why do two departments often report conflicting numbers for \"active users\"?",
+            resources: [
+              { title: "Metabase Documentation", url: "https://www.metabase.com/docs/latest/", type: "docs", cost: "Free" },
+            ],
+          },
         ],
       },
       {
@@ -559,6 +715,19 @@ export const ROLE_ROADMAPS_2: RoleRoadmap[] = [
             resources: [
               { title: "Apache Kafka Documentation", url: "https://kafka.apache.org/documentation/", type: "docs", cost: "Free" },
               { title: "Polars Official User Guide", url: "https://docs.pola.rs/", type: "docs", cost: "Free" },
+            ],
+          },
+          {
+            id: "de-governance",
+            title: "Data Governance, Lineage & Privacy Compliance",
+            summary: "Classify PII, track column lineage, automate deletion requests (GDPR/DPDP), and audit access.",
+            priority: "core",
+            estHours: 10,
+            subtopics: ["PII tagging, tokenization & column-level RBAC","Propagating user-deletion requests into analytics lakes","Data lineage & blast-radius impact analysis","Retention TTLs & automated expiry"],
+            practiceTask: "Trace how deleting one user_id cascades through raw, staging, and mart tables.",
+            interviewCheck: "How do you honor a GDPR \"right to be forgotten\" request inside immutable Parquet backups?",
+            resources: [
+              { title: "OpenLineage Specification", url: "https://openlineage.io/docs/", type: "spec", cost: "Free" },
             ],
           },
         ],
