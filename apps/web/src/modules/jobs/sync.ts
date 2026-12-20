@@ -1,6 +1,11 @@
 import { query } from "@/lib/db";
 import { deduplicateJobs } from "./dedup";
-import { ArbeitnowSource, RemotiveSource } from "./sources/public-feeds";
+import {
+  ArbeitnowSource,
+  HimalayasSource,
+  JobicySource,
+  RemotiveSource,
+} from "./sources/public-feeds";
 import { UsaJobsSource } from "./sources/usajobs";
 import type { JobSource, NormalizedJob } from "./sources/types";
 
@@ -13,13 +18,18 @@ export interface SyncSummary {
 }
 
 export function getEnabledSources(): JobSource[] {
-  const sources: JobSource[] = [new RemotiveSource(), new ArbeitnowSource()];
+  const sources: JobSource[] = [
+    new RemotiveSource(),
+    new JobicySource(),
+    new HimalayasSource(),
+    new ArbeitnowSource(),
+  ];
   const usaJobs = new UsaJobsSource();
   if (usaJobs.isConfigured()) sources.push(usaJobs);
   return sources;
 }
 
-export async function fetchFromEnabledSources(limitPerSource = 30): Promise<{
+export async function fetchFromEnabledSources(limitPerSource = 200): Promise<{
   jobs: ReturnType<typeof deduplicateJobs>;
   sources: Array<{ source: string; count: number; error?: string }>;
 }> {
@@ -27,16 +37,24 @@ export async function fetchFromEnabledSources(limitPerSource = 30): Promise<{
   const collected: NormalizedJob[] = [];
   const report: Array<{ source: string; count: number; error?: string }> = [];
 
-  for (const source of sources) {
-    try {
+  const settled = await Promise.allSettled(
+    sources.map(async (source) => {
       const items = await source.fetchJobs(limitPerSource);
-      collected.push(...items);
-      report.push({ source: source.name, count: items.length });
-    } catch (err) {
+      return { name: source.name, items };
+    }),
+  );
+
+  for (let i = 0; i < settled.length; i++) {
+    const s = settled[i]!;
+    const sourceName = sources[i]!.name;
+    if (s.status === "fulfilled") {
+      collected.push(...s.value.items);
+      report.push({ source: s.value.name, count: s.value.items.length });
+    } else {
       report.push({
-        source: source.name,
+        source: sourceName,
         count: 0,
-        error: err instanceof Error ? err.message : "unknown fetch error",
+        error: s.reason instanceof Error ? s.reason.message : "unknown fetch error",
       });
     }
   }
@@ -44,7 +62,7 @@ export async function fetchFromEnabledSources(limitPerSource = 30): Promise<{
   return { jobs: deduplicateJobs(collected), sources: report };
 }
 
-export async function syncJobsToDatabase(limitPerSource = 40): Promise<SyncSummary> {
+export async function syncJobsToDatabase(limitPerSource = 100): Promise<SyncSummary> {
   const { jobs, sources } = await fetchFromEnabledSources(limitPerSource);
   let upserted = 0;
 
@@ -98,7 +116,7 @@ export async function syncJobsToDatabase(limitPerSource = 40): Promise<SyncSumma
   const stale = await query(
     `update jobs
      set is_active = false, updated_at = now()
-     where source in ('remotive', 'arbeitnow', 'usajobs')
+     where source in ('remotive', 'arbeitnow', 'jobicy', 'himalayas', 'usajobs')
        and is_active = true
        and (
          last_seen_at < now() - interval '7 days'

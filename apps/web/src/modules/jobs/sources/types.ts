@@ -3,7 +3,7 @@
  * Add commercial licensed feeds later without touching search, matching, or UI code.
  */
 export interface NormalizedJob {
-  source: "usajobs" | "remotive" | "arbeitnow" | "user_paste" | "direct";
+  source: "usajobs" | "remotive" | "arbeitnow" | "jobicy" | "himalayas" | "user_paste" | "direct";
   sourceJobId: string | null;
   sourceUrl: string;
   sourceAttribution: string | null;
