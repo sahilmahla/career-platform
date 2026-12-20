@@ -269,6 +269,192 @@ Requirements:
       },
     ],
   },
+  {
+    slug: "data-engineer",
+    title: "Data Engineer",
+    shortTitle: "Data Eng",
+    headline: "Free ATS Resume Checker for Data Engineers",
+    metaDescription:
+      "Check your data engineer PDF or DOCX resume for SQL, Python, dbt, Spark, Airflow, warehouse modeling, and CI/CD keywords.",
+    intro:
+      "Data engineering hiring teams look for reliable pipelines, warehouse modeling, idempotency, data quality checks, and measurable throughput or cost wins.",
+    coreSkills: ["Python", "SQL", "PostgreSQL", "ETL", "Airflow", "dbt", "Snowflake", "Spark", "Docker", "CI/CD"],
+    bonusSkills: ["Kafka", "BigQuery", "Terraform", "AWS", "Data Quality", "Parquet"],
+    weakBullet: "Built data pipelines for analytics team reporting.",
+    strongBullet: "Orchestrated Python, dbt, and Airflow ETL pipelines processing [ADD METRIC: rows/GB daily] with automated schema tests.",
+    sampleJd: `Data Engineer
+Requirements:
+- Strong Python and SQL expertise with dimensional modeling
+- Production ETL orchestration using Airflow and dbt
+- Experience with PostgreSQL, Snowflake, or BigQuery warehouses
+- Automated testing, Docker, CI/CD, and cloud data security`,
+    checklist: [
+      "State pipeline volume, cadence, SLA, and cost or reliability impact truthfully.",
+      "Highlight data quality gates (dbt tests, lineage, backfill safety).",
+      "Separate warehouse modeling from orchestration and cloud infra skills.",
+    ],
+    faqs: [
+      {
+        question: "Should data engineers include BI tools on their resume?",
+        answer: "Include BI tools briefly if you supported dashboards, while keeping 80% of bullets focused on pipelines, modeling, and reliability.",
+      },
+    ],
+  },
+  {
+    slug: "machine-learning-engineer",
+    title: "Machine Learning Engineer",
+    shortTitle: "ML Engineer",
+    headline: "Free ATS Resume Checker for Machine Learning Engineers",
+    metaDescription:
+      "Benchmark your ML / AI engineer PDF or DOCX resume against real job postings for Python, PyTorch, evaluation, MLOps, and deployment skills.",
+    intro:
+      "Production ML teams care less about toy notebooks and more about dataset hygiene, offline/online evaluation, inference latency, cost control, and monitoring.",
+    coreSkills: ["Python", "Machine Learning", "PyTorch", "SQL", "Statistics", "Docker", "REST API", "MLOps", "Evaluation", "CI/CD"],
+    bonusSkills: ["Kubernetes", "Go", "AWS", "ONNX", "Feature Store", "Vector Search"],
+    weakBullet: "Trained machine learning models for recommendations.",
+    strongBullet: "Deployed PyTorch ranking models behind a Dockerized REST API with offline/online evaluation, cutting p95 latency to [ADD METRIC: ms].",
+    sampleJd: `Machine Learning Engineer
+Requirements:
+- Strong Python, PyTorch, SQL, and applied machine learning fundamentals
+- Experience deploying and monitoring models via REST API and Docker
+- Rigorous offline/online evaluation and CI/CD automation
+- Focus on latency, cost efficiency, and data privacy`,
+    checklist: [
+      "Pair model metrics (AUC, F1, latency) with real product or business outcomes.",
+      "Show production deployment hygiene — versioning, monitoring, and rollback.",
+      "Include dataset quality, evaluation design, and privacy constraints.",
+    ],
+    faqs: [
+      {
+        question: "Should I list research papers on an industry ML resume?",
+        answer: "Include 1–2 relevant publications briefly, prioritizing shipped models and measurable engineering impact.",
+      },
+    ],
+  },
+  {
+    slug: "cybersecurity-analyst",
+    title: "Cybersecurity Analyst",
+    shortTitle: "Security",
+    headline: "Free ATS Resume Checker for Cybersecurity Analysts",
+    metaDescription:
+      "Verify your cybersecurity resume against SOC, SIEM, cloud security, IAM, incident response, and compliance requirements.",
+    intro:
+      "Security teams scan for hands-on tooling, incident triage discipline, least-privilege IAM, threat detection, and clear remediation outcomes.",
+    coreSkills: ["Cloud Security", "SIEM", "Incident Response", "IAM", "Network Security", "Linux", "Python", "Vulnerability Management", "OWASP", "Monitoring"],
+    bonusSkills: ["AWS", "Terraform", "Zero Trust", "SOC 2", "ISO 27001", "CISSP"],
+    weakBullet: "Monitored security alerts and helped fix vulnerabilities.",
+    strongBullet: "Triaged SIEM alerts and automated vulnerability remediation playbooks, reducing mean time to respond by [ADD METRIC: %/hours].",
+    sampleJd: `Cybersecurity Analyst
+Requirements:
+- Hands-on SIEM monitoring, incident response, and log analysis
+- Strong cloud security, IAM least privilege, and OWASP knowledge
+- Experience with vulnerability management, Linux, and Python scripting
+- Familiarity with SOC 2 or ISO 27001 compliance controls`,
+    checklist: [
+      "Never include confidential vulnerability details or client identifiers.",
+      "Highlight detection engineering, triage speed, and risk reduction outcomes.",
+      "List active certifications cleanly with issue/expiry years.",
+    ],
+    faqs: [
+      {
+        question: "Do hands-on labs count for entry-level security roles?",
+        answer: "Yes — clearly labeled home labs, CTF write-ups, and open-source detection rules show genuine practical skill.",
+      },
+    ],
+  },
+  {
+    slug: "ux-designer",
+    title: "UX / Product Designer",
+    shortTitle: "UX Designer",
+    headline: "Free ATS Resume Checker for UX & Product Designers",
+    metaDescription:
+      "Analyze your UX or product designer PDF or DOCX resume for Figma, user research, design systems, prototyping, and accessibility alignment.",
+    intro:
+      "Design hiring teams review portfolios first, yet ATS parsers still screen resumes for research rigor, design systems, accessibility, and cross-functional impact.",
+    coreSkills: ["Figma", "User Research", "Prototyping", "Design Systems", "Accessibility", "Wireframing", "Usability Testing", "Information Architecture", "HTML", "Analytics"],
+    bonusSkills: ["CSS", "Storybook", "A/B Testing", "B2B SaaS", "Motion", "Workshop Facilitation"],
+    weakBullet: "Designed screens and flows in Figma for the web app.",
+    strongBullet: "Redesigned onboarding flows in Figma validated via usability testing, improving task completion by [ADD METRIC: %].",
+    sampleJd: `Product Designer (UX/UI)
+Requirements:
+- Deep Figma expertise, prototyping, and scalable design systems
+- Experience running user research, usability testing, and accessibility reviews
+- Ability to partner closely with engineering and product management
+- Portfolio demonstrating measurable end-to-end outcomes`,
+    checklist: [
+      "Put a clickable, password-free portfolio URL directly in your header.",
+      "Submit a single-column selectable-text PDF to ATS portals — save visuals for the portfolio.",
+      "Tie each project bullet to a user problem, research insight, and verified outcome.",
+    ],
+    faqs: [
+      {
+        question: "Should designers submit graphic-heavy Canva resumes to ATS portals?",
+        answer: "Avoid heavy graphics and multi-column text boxes in ATS uploads; link to your visual portfolio instead.",
+      },
+    ],
+  },
+  {
+    slug: "marketing-manager",
+    title: "Marketing Manager",
+    shortTitle: "Marketing",
+    headline: "Free ATS Resume Checker for Marketing Managers",
+    metaDescription:
+      "Check your marketing manager PDF or DOCX resume for SEO, content, demand generation, analytics, lifecycle, and conversion keywords.",
+    intro:
+      "Modern marketing hires prove pipeline contribution, retention lift, channel economics (CAC/LTV), and disciplined experimentation — not vague branding buzzwords.",
+    coreSkills: ["SEO", "Content Strategy", "Analytics", "A/B Testing", "Email Marketing", "Demand Generation", "Conversion Optimization", "Campaign Management", "Copywriting", "CRM"],
+    bonusSkills: ["SQL", "B2B SaaS", "Product Marketing", "Google Analytics", "HubSpot", "Pricing"],
+    weakBullet: "Managed social media and email marketing campaigns.",
+    strongBullet: "Owned SEO and lifecycle email campaigns generating [ADD METRIC: qualified leads/revenue] while cutting acquisition cost by [ADD METRIC: %].",
+    sampleJd: `Growth & Marketing Manager
+Requirements:
+- Proven SEO, content strategy, and B2B demand generation ownership
+- Strong analytics, A/B testing, and conversion optimization discipline
+- Hands-on CRM, lifecycle email marketing, and campaign attribution
+- Clear copywriting and cross-functional collaboration with product and sales`,
+    checklist: [
+      "Show channel ownership alongside verified conversion, pipeline, or CAC metrics.",
+      "Mention exact tools actually used (CRM, analytics, email automation).",
+      "Keep tone crisp and outcome-driven — avoid bloated adjectives.",
+    ],
+    faqs: [
+      {
+        question: "What metrics matter most on a marketing resume?",
+        answer: "Qualified pipeline, organic signups, activation/conversion lift, retention, and cost per acquisition.",
+      },
+    ],
+  },
+  {
+    slug: "sales-account-executive",
+    title: "Sales & Account Executive",
+    shortTitle: "Sales / AE",
+    headline: "Free ATS Resume Checker for Sales & Account Executives",
+    metaDescription:
+      "Benchmark your Account Executive or B2B sales PDF or DOCX resume for quota attainment, pipeline generation, CRM hygiene, and closing skills.",
+    intro:
+      "Sales recruiters scan resumes in seconds for three things: consistent quota attainment, average deal size / cycle length, and territory or segment complexity.",
+    coreSkills: ["B2B Sales", "Pipeline Management", "CRM", "Salesforce", "Discovery", "Negotiation", "Account Management", "Forecasting", "Outbound", "Closing"],
+    bonusSkills: ["SaaS", "Enterprise", "HubSpot", "Value Selling", "Renewals", "Partnerships"],
+    weakBullet: "Responsible for calling prospects and closing software deals.",
+    strongBullet: "Achieved [ADD METRIC: % of quota] selling B2B SaaS contracts with an average deal size of [ADD METRIC: ACV] across [ADD METRIC: segment].",
+    sampleJd: `Account Executive (B2B SaaS)
+Requirements:
+- Proven B2B sales track record across outbound discovery, negotiation, and closing
+- Disciplined CRM pipeline management and forecasting in Salesforce or HubSpot
+- Experience managing multi-stakeholder deals from demo to renewal
+- Consistent quota attainment in high-growth environments`,
+    checklist: [
+      "Lead every role with verified segment, ACV range, sales cycle, and quota %.",
+      "Show outbound self-sourced pipeline separately from inbound leads.",
+      "Keep formatting crisp and 1–2 pages max with zero fluff.",
+    ],
+    faqs: [
+      {
+        question: "How should first-time AEs structure an SDR-to-AE resume?",
+        answer: "Highlight qualified pipeline generated, meeting-to-opportunity conversion rate, and any mentored deals.",
+      },
+    ],
+  },
 ];
 
 export function getRoleGuideBySlug(slug: string): RoleSeoGuide | undefined {

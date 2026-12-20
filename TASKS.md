@@ -103,8 +103,8 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 
 - [x] `P8-1` Dynamic `/sitemap.xml` covering core routes, `/pricing`, `/ats-checker/[role]`, and `/resume-screening/[role]`.
 - [ ] `P8-2` `JobPosting` JSON-LD strictly on live direct-employer `/jobs/[slug]` pages (`410 Gone` on expiry).
-- [~] `P8-3` 8 curated `/ats-checker/[role]` pages with JSON-LD `BreadcrumbList` + `FAQPage` and cross-links to B2B guides. *Pending:* expand to 20 roles.
-- [x] `P8-4` Launched 8 B2B SEO pages `/resume-screening/[role]` (rubric weights, must-have gate copy block, sample JD, recruiter FAQs, cross-links).
+- [x] `P8-3` 14 curated `/ats-checker/[role]` pages with JSON-LD `BreadcrumbList` + `FAQPage` and cross-links to B2B guides.
+- [x] `P8-4` Launched 14 B2B SEO pages `/resume-screening/[role]` (rubric weights, must-have gate copy block, sample JD, recruiter FAQs, cross-links) — **28 total static SSG role pages**.
 - [ ] `P8-5` Privacy-friendly analytics (Plausible / Umami / Cloudflare Web Analytics).
 - [ ] `P8-6` Seed initial real direct-apply roles & first 10 HR pilot customers.
 

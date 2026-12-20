@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
+import { CommandPalette } from "@/components/CommandPalette";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { RegionProvider } from "@/components/RegionProvider";
@@ -73,10 +74,17 @@ export default function RootLayout({
       className={`${instrumentSerif.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
       <body className="flex min-h-screen flex-col bg-[#fafaf8] font-sans text-[#111110] antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-[#163a2e] focus:px-3 focus:py-1.5 focus:text-xs focus:font-medium focus:text-white"
+        >
+          Skip to content
+        </a>
         <RegionProvider>
           <Navbar />
-          <div className="flex-1">{children}</div>
+          <div id="main-content" className="flex-1">{children}</div>
           <Footer />
+          <CommandPalette />
         </RegionProvider>
       </body>
     </html>
