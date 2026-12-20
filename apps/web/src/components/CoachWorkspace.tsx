@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CalendarRange,
   Check,
   ChevronDown,
@@ -17,6 +18,7 @@ import {
   Plus,
   Send,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Undo2,
@@ -25,6 +27,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { CoachCardDrawer } from "@/components/CoachCardDrawer";
+import { CoachConfigDrawer } from "@/components/CoachConfigDrawer";
+import { CoachResourceExplorer } from "@/components/CoachResourceExplorer";
 import {
   COACH_STORAGE_KEY,
   applyCoachOperations,
@@ -34,10 +38,13 @@ import {
   exportBoardMarkdown,
   getBoardStats,
   normalizeBoard,
+  rebuildBoardFromConfig,
   type CardColumn,
   type CoachBoard,
   type CoachCard,
+  type CoachConfig,
   type CoachOperation,
+  type SavedResource,
 } from "@/modules/coach/engine";
 
 const AI_SETTINGS_KEY = "cp_coach_ai_settings_v1";
@@ -68,8 +75,8 @@ const PROVIDER_META: Record<ByoSettings["provider"], { label: string; defaultMod
 
 const STARTER_PROMPTS = [
   "I want to become a backend engineer in 10 weeks, 8h/week, I already know Python",
+  "Best resources for PostgreSQL and system design",
   "Build me a 4 week plan for Rust async, 6h/week",
-  "Build me a 6 week plan for AI engineer, 8h/week",
 ];
 
 const COLUMNS: Array<{ id: CardColumn; label: string }> = [
@@ -78,7 +85,7 @@ const COLUMNS: Array<{ id: CardColumn; label: string }> = [
   { id: "done", label: "Done" },
 ];
 
-type PlanView = "timeline" | "board";
+type PlanView = "timeline" | "board" | "resources";
 type MobileTab = "plan" | "chat";
 
 export function CoachWorkspace() {
@@ -95,6 +102,7 @@ export function CoachWorkspace() {
   const [renamingBoard, setRenamingBoard] = useState(false);
   const [boardNameDraft, setBoardNameDraft] = useState("");
   const [showPaceMenu, setShowPaceMenu] = useState(false);
+  const [showConfigDrawer, setShowConfigDrawer] = useState(false);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
 
@@ -352,6 +360,123 @@ export function CoachWorkspace() {
     );
   }
 
+  function saveConfigOnly(cfg: CoachConfig, weeklyHours: number, targetWeeks: number | null) {
+    if (!board) return;
+    const rescheduled = autoScheduleWeeks(board.cards, weeklyHours);
+    replaceActive(
+      {
+        ...board,
+        config: cfg,
+        weeklyHours,
+        targetWeeks,
+        cards: rescheduled,
+        updatedAt: new Date().toISOString(),
+      },
+      true,
+    );
+  }
+
+  function rebuildFromConfig(cfg: CoachConfig, weeklyHours: number, targetWeeks: number | null) {
+    if (!board) return;
+    const { board: rebuilt } = rebuildBoardFromConfig(board, cfg, weeklyHours, targetWeeks);
+    replaceActive(rebuilt, true);
+    setView("timeline");
+    setMobileTab("plan");
+  }
+
+  function saveResourceToBoard(res: Omit<SavedResource, "id" | "done">) {
+    if (!board) return;
+    if (board.savedResources.some((s) => s.url.toLowerCase() === res.url.toLowerCase())) return;
+    const next: SavedResource = {
+      ...res,
+      id: `sres-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      done: false,
+    };
+    replaceActive(
+      {
+        ...board,
+        savedResources: [next, ...board.savedResources],
+        updatedAt: new Date().toISOString(),
+      },
+      false,
+    );
+  }
+
+  function toggleSavedResourceDone(id: string) {
+    if (!board) return;
+    replaceActive(
+      {
+        ...board,
+        savedResources: board.savedResources.map((s) =>
+          s.id === id ? { ...s, done: !s.done } : s,
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      false,
+    );
+  }
+
+  function removeSavedResource(id: string) {
+    if (!board) return;
+    replaceActive(
+      {
+        ...board,
+        savedResources: board.savedResources.filter((s) => s.id !== id),
+        updatedAt: new Date().toISOString(),
+      },
+      false,
+    );
+  }
+
+  function attachResourceToCard(cardId: string, res: { title: string; url: string }) {
+    if (!board) return;
+    replaceActive(
+      {
+        ...board,
+        cards: board.cards.map((c) => {
+          if (c.id !== cardId) return c;
+          if (c.resources.some((r) => r.url.toLowerCase() === res.url.toLowerCase())) return c;
+          return { ...c, resources: [...c.resources, res] };
+        }),
+        updatedAt: new Date().toISOString(),
+      },
+      true,
+    );
+  }
+
+  function createCardFromResource(res: { title: string; url: string; note: string }) {
+    if (!board) return;
+    if (
+      entitlements.coachCardsPerBoard !== null &&
+      board.cards.length >= entitlements.coachCardsPerBoard
+    ) {
+      openUpgradeModal(
+        `Free plan allows up to ${entitlements.coachCardsPerBoard} cards per board. Upgrade for unlimited cards.`,
+      );
+      return;
+    }
+    const card: CoachCard = {
+      id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: res.title,
+      kind: "skill",
+      column: "todo",
+      priority: "core",
+      week: 1,
+      hours: Math.min(6, board.weeklyHours),
+      note: res.note,
+      resources: [{ title: res.title, url: res.url }],
+      subtasks: [
+        { id: `st-${Date.now()}-0`, text: "Work through the resource and take notes", done: false },
+        { id: `st-${Date.now()}-1`, text: "Build one small hands-on example", done: false },
+      ],
+      tags: ["resource"],
+    };
+    const nextCards = autoScheduleWeeks([card, ...board.cards], board.weeklyHours);
+    replaceActive({ ...board, cards: nextCards, updatedAt: new Date().toISOString() }, true);
+    setView("timeline");
+    setMobileTab("plan");
+  }
+
   function setCardColumn(cardId: string, col: CardColumn) {
     if (!board) return;
     const nextCards = board.cards.map((c) => (c.id === cardId ? { ...c, column: col } : c));
@@ -587,7 +712,27 @@ export function CoachWorkspace() {
               >
                 <Columns3 className="h-3.5 w-3.5" /> Board
               </button>
+              <button
+                type="button"
+                onClick={() => setView("resources")}
+                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition ${
+                  view === "resources"
+                    ? "bg-white text-[#111110] shadow-xs"
+                    : "text-[#5c5c57] hover:text-[#111110]"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" /> Resources
+              </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowConfigDrawer(true)}
+              className="inline-flex items-center gap-1 rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
+              title="Configure level, style, resources, known skills, and focus topics"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Configure
+            </button>
 
             <button
               type="button"
@@ -771,6 +916,32 @@ export function CoachWorkspace() {
                       ))}
                     </div>
                   )}
+                  {m.recommendedResources && m.recommendedResources.length > 0 && (
+                    <div className="mt-1.5 w-full max-w-[95%] space-y-1.5">
+                      {m.recommendedResources.map((r) => (
+                        <div
+                          key={r.url}
+                          className="rounded-md border border-[#e2e1dc] bg-white p-2.5 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <a
+                              href={r.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-[#163a2e] hover:underline"
+                            >
+                              <span>{r.title}</span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
+                            </a>
+                            <span className="shrink-0 rounded bg-[#eef3f0] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#163a2e]">
+                              {r.format} · {r.cost}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-[#5c5c57]">{r.whyBest}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {m.actions && m.actions.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {m.actions.map((act) => (
@@ -870,13 +1041,38 @@ export function CoachWorkspace() {
             </button>
           </form>
 
-          {board.cards.length === 0 ? (
+          {view === "resources" ? (
+            <CoachResourceExplorer
+              cards={board.cards}
+              savedResources={board.savedResources}
+              defaultCostPref={board.config.costPref}
+              onSaveResource={saveResourceToBoard}
+              onToggleSavedDone={toggleSavedResourceDone}
+              onRemoveSaved={removeSavedResource}
+              onAttachToCard={attachResourceToCard}
+              onCreateCardFromResource={createCardFromResource}
+            />
+          ) : board.cards.length === 0 ? (
             <div className="flex min-h-[380px] flex-col items-center justify-center rounded-[10px] border border-dashed border-[#cfcec6] bg-[#fafaf8] px-6 py-12 text-center">
               <p className="font-serif text-3xl text-[#111110]">Your board starts empty</p>
               <p className="mt-2 max-w-md text-xs leading-relaxed text-[#5c5c57]">
-                No forced templates. Describe a goal with your weekly hours in Coach, paste a target job description, or create your own cards manually.
+                Configure your goal, level, learning style, and resource preferences — or browse 200+ curated links directly.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowConfigDrawer(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#163a2e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1e4d3e]"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" /> Configure plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView("resources")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-white px-3.5 py-2 text-xs font-medium text-[#111110] hover:border-[#163a2e]"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-[#163a2e]" /> Browse resources
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -886,14 +1082,7 @@ export function CoachWorkspace() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-white px-3.5 py-2 text-xs font-medium text-[#111110] hover:border-[#163a2e]"
                 >
-                  <FileText className="h-3.5 w-3.5 text-[#163a2e]" /> Paste a job description
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addQuickCard(undefined, "First milestone")}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#163a2e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1e4d3e]"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add first card
+                  <FileText className="h-3.5 w-3.5 text-[#163a2e]" /> Paste JD
                 </button>
               </div>
             </div>
@@ -1233,6 +1422,18 @@ export function CoachWorkspace() {
           )}
         </section>
       </div>
+
+      {/* Plan Configuration Drawer */}
+      {showConfigDrawer && (
+        <CoachConfigDrawer
+          config={board.config}
+          weeklyHours={board.weeklyHours}
+          targetWeeks={board.targetWeeks}
+          onClose={() => setShowConfigDrawer(false)}
+          onSaveOnly={saveConfigOnly}
+          onRebuild={rebuildFromConfig}
+        />
+      )}
 
       {/* Card Detail Slide-Over Drawer */}
       {editingCard && (
