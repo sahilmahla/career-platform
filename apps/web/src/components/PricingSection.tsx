@@ -2,7 +2,8 @@
 
 import { Check, Minus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAudience } from "@/components/AudienceProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { RegionBadge, useRegion } from "@/components/RegionProvider";
 import type { UserPlan } from "@/modules/billing/entitlements";
@@ -21,10 +22,15 @@ const COMPARISON_ROWS: Array<{ feature: string; free: string | boolean; paid: st
   { feature: "Tracker CSV export", free: false, paid: true },
 ];
 
-export function PricingSection({ defaultAudience = "b2b" }: { defaultAudience?: "b2c" | "b2b" }) {
+export function PricingSection({ defaultAudience }: { defaultAudience?: "b2c" | "b2b" }) {
   const { pricing } = useRegion();
+  const { audience: siteAudience } = useAudience();
   const { activePlan, openAuthModal, openUpgradeModal } = useAuth();
-  const [audience, setAudience] = useState<"b2c" | "b2b">(defaultAudience);
+  const [audience, setAudience] = useState<"b2c" | "b2b">(defaultAudience ?? siteAudience);
+
+  useEffect(() => {
+    if (!defaultAudience) setAudience(siteAudience);
+  }, [siteAudience, defaultAudience]);
 
   const b2bPlans = [
     {
