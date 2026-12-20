@@ -103,7 +103,7 @@ func ClassifyCategory(title, description string) string {
 		terms    []string
 	}{
 		{"data-ai", []string{"data scientist", "machine learning", "ml engineer", "ai engineer", "analytics", "data analyst", "data engineer", "bi analyst"}},
-		{"engineering", []string{"software", "backend", "frontend", "full-stack", "fullstack", "devops", "sre", "platform engineer", "cloud engineer", "mobile", "qa engineer", "developer", "golang", "python"}},
+		{"engineering", []string{"software", "backend", "frontend", "full-stack", "fullstack", "devops", "sre", "platform engineer", "cloud engineer", "cloud architect", "security engineer", "go engineer", "systems engineer", "site reliability", "mobile", "qa engineer", "sdet", "developer", "golang", "python", "kubernetes", "postgresql"}},
 		{"product", []string{"product manager", "product owner", "head of product", "group pm"}},
 		{"design", []string{"product designer", "ux", "ui designer", "brand designer", "graphic designer", "design lead"}},
 		{"marketing", []string{"marketing", "seo", "content strategist", "growth manager", "demand gen", "social media"}},

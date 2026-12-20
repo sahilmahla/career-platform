@@ -18,6 +18,7 @@ import (
 	"github.com/sahilmahla/career-platform/services/api/internal/config"
 	"github.com/sahilmahla/career-platform/services/api/internal/resumes"
 	"github.com/sahilmahla/career-platform/services/api/internal/scoring"
+	"github.com/sahilmahla/career-platform/services/api/internal/tailoring"
 )
 
 // Server bundles dependencies for the HTTP API.
@@ -58,6 +59,7 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 		v1.Post("/jobs/{id}/report", s.handleReportPublicJob)
 		v1.Post("/ats/analyze", s.handleAtsAnalyze)
 		v1.Post("/ats/audit", s.handleAtsAudit)
+		v1.Post("/tailor", s.handleTailorResume)
 		v1.Post("/employer/shortlist", s.handleShortlistBatch)
 		v1.Post("/billing/webhooks/paddle", s.handlePaddleWebhook)
 
@@ -74,6 +76,7 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 			authed.Get("/companies", s.handleListCompanies)
 			authed.Post("/companies", s.handleCreateCompany)
 			authed.Get("/companies/{companyID}/overview", s.handleCompanyOverview)
+			authed.Get("/companies/{companyID}/audit-logs", s.handleListCompanyAuditLogs)
 			authed.Get("/companies/{companyID}/jobs", s.handleListCompanyJobs)
 			authed.Post("/companies/{companyID}/jobs", s.handleCreateCompanyJob)
 			authed.Patch("/companies/{companyID}/jobs/{jobID}", s.handleUpdateCompanyJobStatus)
@@ -232,6 +235,26 @@ func (s *Server) handleAtsAudit(w http.ResponseWriter, r *http.Request) {
 
 	result := scoring.AnalyzeDetailed(req.ResumeText, req.JobDescription, req.MustHaveSkills)
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleTailorResume(w http.ResponseWriter, r *http.Request) {
+	if !s.limiter.Allow("tailor:" + r.RemoteAddr) {
+		writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Too many requests. Please wait a minute.")
+		return
+	}
+	var req struct {
+		ResumeText     string `json:"resumeText"`
+		JobDescription string `json:"jobDescription"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 512*1024)).Decode(&req); err != nil {
+		writeError(w, r, http.StatusBadRequest, "invalid_json", "Request body must be valid JSON.")
+		return
+	}
+	if len(strings.TrimSpace(req.ResumeText)) < 30 || len(strings.TrimSpace(req.JobDescription)) < 30 {
+		writeError(w, r, http.StatusBadRequest, "validation_error", "Resume and job description must each be at least 30 characters.")
+		return
+	}
+	writeJSON(w, http.StatusOK, tailoring.Build(req.ResumeText, req.JobDescription))
 }
 
 func (s *Server) handleShortlistBatch(w http.ResponseWriter, r *http.Request) {
