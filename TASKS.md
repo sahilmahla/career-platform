@@ -62,7 +62,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - [~] `P4-3` **Resume Studio (`/resume`):** 50/50 split editor + letter-ratio `.resume-sheet`, 3 ATS-safe templates, real DOCX/PDF export. *Upgraded browser-first builder spec planned below (`F3`).*
 - [x] `P4-4` **Evidence-Locked Tailorer (`/tailor`):** PDF/DOCX upload + side-by-side fact-linked diff view.
 - [x] `P4-5` **Interview Studio (`/interview`):** role-specific technical, gap, architecture, and behavioral Q&A + STAR rubric evaluator.
-- [x] `P4-6` **Skill-Gap Roadmaps (`/roadmap`):** Beginner/Intermediate/Advanced roadmap with free official links, portfolio projects, and browser progress tracking.
+- [x] `P4-6` **SkillMap (`/skillmap`, `/roadmap` 308 redirect):** 8 complete role blueprints (Backend, AI/LLM, Platform/DevOps, Frontend, Full-Stack, Data, Security, Product) with visual Skill Map, phased Curriculum, slide-over Topic Drawer (subtopic checks, hands-on tasks, interview checks, curated resources, proof-of-work URLs, notes), milestone capstones, Resume/JD gap overlay, study log & streak tracker, Markdown/JSON export & import, plus custom ATS skill-gap planner.
 - [x] `P4-7` **Application Tracker (`/tracker`):** Saved → Applied → Interview → Offer → Rejected → Archived pipeline + CSV export (syncs to Postgres when authenticated).
 - [ ] `P4-8` **Job Alerts & Notifications:** daily/weekly matching job digest email + unsubscribe link.
 

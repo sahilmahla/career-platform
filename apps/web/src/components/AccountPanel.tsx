@@ -86,6 +86,7 @@ export function AccountPanel() {
       "cp_local_applications",
       "cp_interview_story_bank",
       "cp_interview_readiness",
+      "cp_roadmap_v2_state",
       "cp_roadmap_done",
       "cp_roadmap_notes",
       "cp_employer_inbox",

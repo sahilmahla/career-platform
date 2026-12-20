@@ -34,7 +34,7 @@ Press **`Cmd+K` / `Ctrl+K`** anywhere in the app to jump across routes.
 - `/resume` — Browser-first Resume Studio (**56 ATS-safe templates**, multi-page Letter/A4 guides, client-side `.docx` & vector PDF export)
 - `/tailor` — Interactive evidence-locked bullet diff with inline edits & 1-click **Send to Resume Studio**
 - `/interview` — Mock Q&A deck, countdown timer, local Web Speech dictation, **STAR Story Bank**, questions-to-ask
-- `/roadmap` — 6 curated tracks, hours/week pacing estimator, study notes, filters, JSON export
+- `/skillmap` — **SkillMap** (8 role blueprints — Backend, AI/LLM, Platform/DevOps, Frontend, Full-Stack, Data, Security, Product — with interactive Skill Map, Curriculum, Topic Drawer, capstones, gap overlay & study logs; `/roadmap` 308-redirects here)
 - `/tracker` — Dual **Kanban Board / Table** CRM with follow-up alerts, funnel stats, CSV/JSON export & import
 - `/ats-checker/[role]` — 14 role-specific static SEO guides with JSON-LD
 

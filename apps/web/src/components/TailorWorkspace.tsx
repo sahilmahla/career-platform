@@ -346,8 +346,8 @@ export function TailorWorkspace() {
                 <h2 className="text-[13px] font-semibold text-amber-950">
                   Honest gap checklist (only claim skills you truly have)
                 </h2>
-                <Link href="/roadmap" className="text-xs font-semibold text-amber-950 underline underline-offset-2">
-                  Build study roadmap →
+                <Link href="/skillmap" className="text-xs font-semibold text-amber-950 underline underline-offset-2">
+                  Open in SkillMap →
                 </Link>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[11px]">

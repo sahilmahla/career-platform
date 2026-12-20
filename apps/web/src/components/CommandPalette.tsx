@@ -17,7 +17,7 @@ const STATIC_ITEMS: PaletteItem[] = [
   { label: "Resume Studio (56 Templates)", group: "Candidates", href: "/resume" },
   { label: "Evidence-Locked Tailorer", group: "Candidates", href: "/tailor" },
   { label: "Interview Prep & Story Bank", group: "Candidates", href: "/interview" },
-  { label: "Skill-Gap Roadmaps", group: "Candidates", href: "/roadmap" },
+  { label: "SkillMap (Career Blueprints)", group: "Candidates", href: "/skillmap" },
   { label: "Application Tracker & CRM", group: "Candidates", href: "/tracker" },
   { label: "Account & Data Settings", group: "Candidates", href: "/settings" },
   { label: "For Employers Overview", group: "Employers / HR", href: "/for-employers" },
