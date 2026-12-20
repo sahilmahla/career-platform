@@ -84,6 +84,8 @@ export function AccountPanel() {
       "cp_resume_studio_v3_versions",
       "cp_resume_draft",
       "cp_local_applications",
+      "cp_offer_compare",
+      "cp_job_alerts",
       "cp_interview_story_bank",
       "cp_interview_readiness",
       "cp_roadmap_v2_state",

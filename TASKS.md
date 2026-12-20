@@ -50,7 +50,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - [~] `P3-1` Seeded starter `skill_aliases` taxonomy in `0002_seed_reference.sql` + alias-aware Go scorer (`Golang`/`Go`, `Postgres`/`PostgreSQL`, `K8s`/`Kubernetes`), expanded with 40+ cross-industry skills across Data/ML, Security, Product, Design, Marketing, Sales, Finance, HR, and Ops (`I15`). *Pending:* expand to 1,000+ skills.
 - [x] `P3-2` Implemented Go scoring engine (`services/api/internal/scoring`) with must-have gates, alias matching, verbatim evidence snippet extraction, and blind-screening identity redaction (+ tests).
 - [~] `P3-3` Implemented DOCX/TXT extraction and magic-byte detection in Go (`internal/resumes`) + PDF/DOCX/TXT extraction in web (`unpdf` + `mammoth`). *Pending:* add Poppler `pdftotext` sidecar in Go container for direct Go-side PDF parsing.
-- [~] `P3-4` Evidence-locked tailoring engine implemented in web (`src/modules/resumes/diff.ts`) with `source_fact_id` linkage & `[ADD METRIC]` prompts. *Pending:* port to Go `internal/tailoring` + optional PII-redacted commercial LLM adapter behind hard spend cap.
+- [x] `P3-4` Evidence-locked tailoring engine implemented in both web (`src/modules/resumes/diff.ts`) and Go (`services/api/internal/tailoring` + `POST /v1/tailor`) with `source_fact_id` linkage & `[ADD METRIC]` prompts. *Pending:* optional PII-redacted commercial LLM adapter behind hard spend cap.
 - [ ] `P3-5` Build 15+ anonymized synthetic resume fixtures covering multi-column PDF, scanned empty PDF, DOCX, and non-tech CV golden tests.
 
 ---
@@ -62,9 +62,9 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - [~] `P4-3` **Resume Studio (`/resume`):** 50/50 split editor + letter-ratio `.resume-sheet`, 3 ATS-safe templates, real DOCX/PDF export. *Upgraded browser-first builder spec planned below (`F3`).*
 - [x] `P4-4` **Evidence-Locked Tailorer (`/tailor`):** PDF/DOCX upload + side-by-side fact-linked diff view.
 - [x] `P4-5` **Interview Studio (`/interview`):** role-specific technical, gap, architecture, and behavioral Q&A + STAR rubric evaluator.
-- [x] `P4-6` **SkillMap (`/skillmap`, `/roadmap` 308 redirect):** 8 complete role blueprints (Backend, AI/LLM, Platform/DevOps, Frontend, Full-Stack, Data, Security, Product) with visual Skill Map, phased Curriculum, slide-over Topic Drawer (subtopic checks, hands-on tasks, interview checks, curated resources, proof-of-work URLs, notes), milestone capstones, Resume/JD gap overlay, study log & streak tracker, Markdown/JSON export & import, plus custom ATS skill-gap planner.
-- [x] `P4-7` **Application Tracker (`/tracker`):** Saved → Applied → Interview → Offer → Rejected → Archived pipeline + CSV export (syncs to Postgres when authenticated).
-- [ ] `P4-8` **Job Alerts & Notifications:** daily/weekly matching job digest email + unsubscribe link.
+- [x] `P4-6` **SkillMap (`/skillmap`, `/roadmap` 308 redirect):** 10 balanced role blueprints (Backend, AI/LLM, Platform/DevOps, Cloud Architect, QA/SDET, Frontend, Full-Stack, Data, Security, Product — **117 topics, 41 phases**) with visual Skill Map, phased Curriculum, slide-over Topic Drawer, milestone capstones, Resume/JD gap overlay, study log & streaks, Continue CTA, Markdown/JSON export & import, plus custom ATS skill-gap planner.
+- [x] `P4-7` **Application Tracker (`/tracker`):** Saved → Applied → Screening → Interview → Offer → Rejected → Archived pipeline, **Weekly Application Goal Meter**, **Offer Comparison Calculator** (net-after-commute & effective hourly rate), CSV/JSON export & import.
+- [~] `P4-8` **Job Alerts & Notifications:** Local `JobAlertsManager` inside `/jobs` + cached RSS feed (`GET /api/jobs/feed.xml`). *Pending:* automated email digest sender (needs transactional email creds).
 
 ---
 
@@ -72,9 +72,9 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 
 - [x] `P5-1` **Employer Landing (`/for-employers`)** with B2B value props, role screening rubric links, and regional pricing.
 - [x] `P5-2` **Company Onboarding & Verification (`/employer/onboarding`):** self-serve company workspace profile, DNS TXT verification copy block, rubric presets, default blind screening & retention policy, and RBAC matrix (*live backend sync pending Postgres*).
-- [~] `P5-3` **Direct Job Posting (`/employer/post-job`):** Editorial Utility form backed by `/api/employer/jobs`. *Pending:* edit/pause/close management view & proxy to Go API.
+- [x] `P5-3` **Direct Job Posting (`/employer/post-job`) & Job Manager (`/employer/jobs`):** Live/Paused/Closed lifecycle toggles, share links, applicant counts, knockouts, live card preview, and Go `PATCH /v1/companies/{id}/jobs/{jobId}` API.
 - [~] `P5-4` **Bulk Resume Shortlister (`/employer/shortlist`):** Ashby-style ranked table, `j`/`k` nav, Blind Screening toggle, slide-over Evidence Drawer, CSV export, plus async Go `parse_score_cv` worker queue handler. *Pending:* presigned S3 upload flow & PDF shortlist export.
-- [~] `P5-5` **Unified Applicant Inbox (`/employer/applicants`):** UI route live in Editorial Utility shell. *Pending:* live DB data binding & canned status emails.
+- [x] `P5-5` **Unified Applicant Inbox v2 (`/employer/applicants`):** Bulk stage moves, slide-over 1–5 scorecard drawer with decision chips, canned email templates, GDPR retention badge + one-click purge, and CSV export.
 - [x] `P5-6` **Employer Overview Dashboard (`/employer`):** KPIs, score distribution histogram, workspace readiness checklist, quick actions, and recent inbox candidates (*live Postgres KPI endpoint `GET /v1/companies/{id}/overview` also shipped*).
 - [x] `P5-7` **Company Public Profile (`/companies/[slug]`):** Editorial Utility route querying `companies` + active direct-apply `jobs` (honest offline state when `DATABASE_URL` is unset).
 
@@ -94,7 +94,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 ## Phase 7 — Admin, Trust, Safety & Legal Compliance
 
 - [x] `P7-1` Built `/admin` operations console shell (guarded by `DATABASE_URL` + `ADMIN_EMAILS`, queries `companies`, `jobs`, `background_jobs`, and `audit_logs`).
-- [~] `P7-2` Implemented GDPR / UK GDPR / India DPDP / CCPA consent checkbox on `DirectApplyForm`, hiring-purpose attestation on `EmployerShortlister`, and full local workspace **Export JSON** bundle in `AccountPanel` (`I12`, `I13`, `I19`). *Pending:* server-side DB export/delete & automated retention cleanup worker.
+- [x] `P7-2` GDPR / UK GDPR / India DPDP / CCPA consent checkbox on `DirectApplyForm`, hiring-purpose attestation on `EmployerShortlister`, full local workspace **Export JSON** bundle in `AccountPanel`, UI retention purge in `ApplicantInbox`, and Go `retention_cleanup` background worker (`services/api/internal/worker`).
 - [ ] `P7-3` Legal review & finalize `/privacy`, `/terms`, and B2B DPA template.
 
 ---
