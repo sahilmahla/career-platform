@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Career Platform API
-  version: 0.4.0
+  version: 0.5.0
   description: Portable Go modular monolith API powering both B2C candidate tools and B2B HR recruiting workflows.
 servers:
   - url: http://127.0.0.1:8080
@@ -42,6 +42,11 @@ paths:
       summary: v2 5-pillar ATS audit (General Audit or Targeted JD Match) with Claim-vs-Proof and parse warnings
       responses:
         "200": { description: Detailed audit output }
+  /v1/tailor:
+    post:
+      summary: Evidence-locked bullet diffing linked to sourceFactId with zero invented metrics
+      responses:
+        "200": { description: Tailoring diff and honest missing-skill gaps }
   /v1/employer/shortlist:
     post:
       summary: Rank candidate resumes (DOCX/TXT multipart or JSON batch) with optional blind screening
@@ -93,6 +98,11 @@ paths:
       summary: Employer dashboard KPIs scoped to a company (viewer+)
       responses:
         "200": { description: Live/paused jobs, applicants, shortlisted, interviews, and batches run }
+  /v1/companies/{companyID}/audit-logs:
+    get:
+      summary: Recent tenant-scoped audit trail events (recruiter+)
+      responses:
+        "200": { description: Audit log list }
   /v1/companies/{companyID}/jobs:
     get:
       summary: List jobs scoped to a company (viewer+)

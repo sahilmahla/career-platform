@@ -24,9 +24,31 @@ type ParseScorePayload struct {
 // Handlers returns the registered background worker handlers keyed by job kind.
 func Handlers(pool *pgxpool.Pool) map[string]queue.Handler {
 	return map[string]queue.Handler{
-		"noop":           func(_ context.Context, _ queue.Job) error { return nil },
-		"parse_score_cv": NewParseScoreHandler(pool),
-		"expire_jobs":    NewExpireJobsHandler(pool),
+		"noop":              func(_ context.Context, _ queue.Job) error { return nil },
+		"parse_score_cv":    NewParseScoreHandler(pool),
+		"expire_jobs":       NewExpireJobsHandler(pool),
+		"retention_cleanup": NewRetentionCleanupHandler(pool),
+	}
+}
+
+// NewRetentionCleanupHandler enforces GDPR/DPDP retention by removing expired sessions
+// and unactioned candidate records older than 180 days (configurable later per tenant).
+func NewRetentionCleanupHandler(pool *pgxpool.Pool) queue.Handler {
+	return func(ctx context.Context, _ queue.Job) error {
+		if pool == nil {
+			return nil
+		}
+		if _, err := pool.Exec(ctx, `delete from sessions where expires_at < now()`); err != nil {
+			return fmt.Errorf("purge expired sessions: %w", err)
+		}
+		if _, err := pool.Exec(ctx, `
+			delete from job_applicants
+			where stage in ('new', 'rejected')
+			  and updated_at < now() - interval '180 days'
+		`); err != nil {
+			return fmt.Errorf("purge stale applicants: %w", err)
+		}
+		return nil
 	}
 }
 

@@ -749,3 +749,43 @@ func (s *Server) handleUpdateCompanyJobStatus(w http.ResponseWriter, r *http.Req
 	})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": req.Status, "isActive": isActive})
 }
+
+func (s *Server) handleListCompanyAuditLogs(w http.ResponseWriter, r *http.Request) {
+	u, _ := userFromCtx(r.Context())
+	companyID, ok := s.parseCompanyID(w, r)
+	if !ok {
+		return
+	}
+	if _, allowed := s.checkCompanyAccess(r, u.ID, companyID, "recruiter"); !allowed {
+		writeError(w, r, http.StatusForbidden, "forbidden", "Recruiter or owner role required.")
+		return
+	}
+	rows, err := s.pool.Query(r.Context(), `
+		select id::text, action, target_type, target_id, created_at::text
+		from audit_logs
+		where company_id = $1
+		order by created_at desc
+		limit 100
+	`, companyID)
+	if err != nil {
+		writeError(w, r, http.StatusInternalServerError, "internal_error", "Could not query audit logs.")
+		return
+	}
+	defer rows.Close()
+
+	type logEntry struct {
+		ID         string `json:"id"`
+		Action     string `json:"action"`
+		TargetType string `json:"targetType"`
+		TargetID   string `json:"targetId"`
+		CreatedAt  string `json:"createdAt"`
+	}
+	out := make([]logEntry, 0)
+	for rows.Next() {
+		var it logEntry
+		if err := rows.Scan(&it.ID, &it.Action, &it.TargetType, &it.TargetID, &it.CreatedAt); err == nil {
+			out = append(out, it)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"logs": out})
+}

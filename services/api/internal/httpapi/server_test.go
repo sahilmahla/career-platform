@@ -34,6 +34,7 @@ func TestProtectedRoutesRejectWithoutDatabase(t *testing.T) {
 		{http.MethodGet, "/v1/companies"},
 		{http.MethodPost, "/v1/companies"},
 		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/overview"},
+		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/audit-logs"},
 		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/jobs"},
 		{http.MethodPatch, "/v1/companies/11111111-1111-1111-1111-111111111111/jobs/22222222-2222-2222-2222-222222222222"},
 		{http.MethodGet, "/v1/companies/11111111-1111-1111-1111-111111111111/applicants"},
@@ -156,5 +157,23 @@ func TestPublicCompanyStatelessMode(t *testing.T) {
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 in stateless mode, got %d", rec.Code)
+	}
+}
+
+func TestTailorEndpointEvidenceLocked(t *testing.T) {
+	srv := newTestServer()
+	raw, _ := json.Marshal(map[string]string{
+		"resumeText":     "Experience\n- Worked on Go APIs and PostgreSQL migrations for customer billing\nSkills\nGo, PostgreSQL",
+		"jobDescription": "Hiring Backend Engineer with Go, PostgreSQL, Redis, and Kubernetes experience.",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/v1/tailor", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !bytes.Contains(rec.Body.Bytes(), []byte("[ADD METRIC:")) {
+		t.Fatalf("expected [ADD METRIC: prompt in tailor output: %s", rec.Body.String())
 	}
 }
