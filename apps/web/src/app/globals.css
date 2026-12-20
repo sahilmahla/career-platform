@@ -7,50 +7,54 @@
   --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --color-paper: #fafaf8;
+  --color-paper: #faf9f6;
   --color-surface: #ffffff;
-  --color-muted-surface: #f2f2ee;
-  --color-ink: #111110;
-  --color-ink-muted: #5c5c57;
-  --color-line: #e2e1dc;
-  --color-line-strong: #cfcec6;
-  --color-forest: #163a2e;
-  --color-forest-hover: #1e4d3e;
-  --color-forest-tint: #eef3f0;
+  --color-muted-surface: #f2f3f0;
+  --color-ink: #0f1419;
+  --color-ink-muted: #525d69;
+  --color-line: #e2e5e9;
+  --color-line-strong: #cdd3da;
+  --color-forest: #0f513e;
+  --color-forest-hover: #0d4434;
+  --color-forest-tint: #ecf7f3;
 }
 
+/* Crisp Editorial Day Palette */
 :root {
-  --bg: #fafaf8;
+  --bg: #faf9f6;
   --surface: #ffffff;
-  --muted-surface: #f2f2ee;
-  --ink: #111110;
-  --ink-body: #3a3a36;
-  --muted: #5c5c57;
-  --subtle: #8c8c85;
-  --line: #e2e1dc;
-  --line-strong: #cfcec6;
-  --forest: #163a2e;
-  --forest-hover: #1e4d3e;
-  --forest-text: #163a2e;
-  --forest-tint: #eef3f0;
-  --shadow-card: 0 1px 2px rgb(17 17 16 / 0.04);
+  --muted-surface: #f2f3f5;
+  --elevated: #e8eaee;
+  --ink: #0f1419;
+  --ink-body: #334155;
+  --muted: #525d69;
+  --subtle: #74808e;
+  --line: #e2e5e9;
+  --line-strong: #cdd3da;
+  --forest: #0f513e;
+  --forest-hover: #0c4232;
+  --forest-text: #0f513e;
+  --forest-tint: #ecf7f3;
+  --shadow-card: 0 1px 2px rgb(15 20 25 / 0.04), 0 4px 12px -4px rgb(15 20 25 / 0.05);
 }
 
+/* Modern Obsidian + Mineral Emerald Night Palette (high-depth, WCAG AA/AAA) */
 .dark {
-  --bg: #0e110f;
-  --surface: #161a18;
-  --muted-surface: #1d221f;
-  --ink: #eceeeb;
-  --ink-body: #c9cec9;
-  --muted: #9aa39c;
-  --subtle: #78827a;
-  --line: #29302c;
-  --line-strong: #3a433d;
-  --forest: #24634e;
-  --forest-hover: #2d7960;
-  --forest-text: #66c9a3;
-  --forest-tint: #162921;
-  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.35);
+  --bg: #090b0e;
+  --surface: #11151a;
+  --muted-surface: #181d24;
+  --elevated: #202731;
+  --ink: #f2f4f7;
+  --ink-body: #c8d0da;
+  --muted: #8f9bab;
+  --subtle: #6e7b8c;
+  --line: #222933;
+  --line-strong: #313b49;
+  --forest: #0b6e55;
+  --forest-hover: #0e8265;
+  --forest-text: #34d399;
+  --forest-tint: #0d241e;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 24px -10px rgb(0 0 0 / 0.55);
 }
 
 html {
@@ -77,25 +81,27 @@ body {
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: var(--shadow-card);
 }
 
 .panel-muted {
   background: var(--muted-surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .hero-surface {
   background:
-    radial-gradient(ellipse 80% 55% at 50% -10%, color-mix(in srgb, var(--forest) 9%, transparent), transparent 72%),
+    radial-gradient(ellipse 72% 55% at 22% -10%, color-mix(in srgb, var(--forest) 9%, transparent), transparent 68%),
+    radial-gradient(ellipse 60% 45% at 88% 8%, color-mix(in srgb, var(--forest) 5%, transparent), transparent 72%),
     var(--bg);
 }
 
 .dark .hero-surface {
   background:
-    radial-gradient(ellipse 80% 55% at 50% -10%, rgb(45 121 96 / 0.18), transparent 72%),
+    radial-gradient(ellipse 75% 58% at 24% -12%, rgb(16 185 129 / 0.14), transparent 68%),
+    radial-gradient(ellipse 55% 45% at 85% 0%, rgb(56 189 248 / 0.06), transparent 70%),
     var(--bg);
 }
 
@@ -122,7 +128,7 @@ body {
   background: #ffffff !important;
   color: #111110 !important;
   border: 1px solid #d5d4cc;
-  box-shadow: 0 2px 16px rgb(0 0 0 / 0.14);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.18);
   overflow-wrap: anywhere;
   word-break: break-word;
   box-sizing: border-box;
@@ -133,9 +139,17 @@ body {
   page-break-inside: avoid;
 }
 
-/* Night mode token overrides (flat CSS, excluded from .resume-sheet paper previews) */
+/* Subtle polish in Day mode for primary emerald accents too */
+html:not(.dark) .bg-\[\#163a2e\] { background-color: var(--forest); }
+html:not(.dark) .hover\:bg-\[\#1e4d3e\]:hover { background-color: var(--forest-hover); }
+html:not(.dark) .text-\[\#163a2e\] { color: var(--forest-text); }
+html:not(.dark) .bg-\[\#eef3f0\] { background-color: var(--forest-tint); }
+html:not(.dark) .border-\[\#e2e1dc\] { border-color: var(--line); }
+
+/* Night mode semantic remap across all routes, drawers, and modals (excludes .resume-sheet) */
 .dark .bg-\[\#fafaf8\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--bg); }
-.dark .bg-\[\#fafaf8\]\/95:not(.resume-sheet):not(.resume-sheet *) { background-color: rgb(14 17 15 / 0.92); }
+.dark .bg-\[\#fafaf8\]\/95:not(.resume-sheet):not(.resume-sheet *),
+.dark .bg-\[\#fafaf8\]\/90:not(.resume-sheet):not(.resume-sheet *) { background-color: rgb(9 11 14 / 0.86); }
 .dark .bg-white:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--surface); }
 .dark .bg-\[\#f2f2ee\]:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#f2f2ee\]\/40:not(.resume-sheet):not(.resume-sheet *),
@@ -145,20 +159,23 @@ body {
 .dark .bg-\[\#f2f2ee\]\/70:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#f2f2ee\]\/80:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--muted-surface); }
 .dark .bg-\[\#eef3f0\]:not(.resume-sheet):not(.resume-sheet *),
+.dark .bg-\[\#eef3f0\]\/40:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#eef3f0\]\/50:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#eef3f0\]\/60:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--forest-tint); }
 .dark .bg-\[\#163a2e\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--forest); }
+.dark .bg-\[\#111110\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--elevated); }
 .dark .bg-\[\#e2e1dc\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--line); }
 .dark .bg-\[\#cfcec6\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--line-strong); }
 
 .dark .hover\:bg-\[\#1e4d3e\]:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--forest-hover); }
+.dark .hover\:bg-\[\#2a2a28\]:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: #293240; }
 .dark .hover\:bg-\[\#f2f2ee\]:hover:not(.resume-sheet):not(.resume-sheet *),
 .dark .hover\:bg-\[\#f2f2ee\]\/70:hover:not(.resume-sheet):not(.resume-sheet *),
 .dark .hover\:bg-\[\#fafaf8\]:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--muted-surface); }
 .dark .hover\:bg-\[\#eef3f0\]:hover:not(.resume-sheet):not(.resume-sheet *),
 .dark .hover\:bg-\[\#eef3f0\]\/60:hover:not(.resume-sheet):not(.resume-sheet *),
-.dark .hover\:bg-\[\#dde8e2\]:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: #1d352b; }
-.dark .hover\:bg-white:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: #1d2320; }
+.dark .hover\:bg-\[\#dde8e2\]:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: #13352c; }
+.dark .hover\:bg-white:hover:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--elevated); }
 
 .dark .text-\[\#111110\]:not(.resume-sheet):not(.resume-sheet *) { color: var(--ink); }
 .dark .text-\[\#3a3a36\]:not(.resume-sheet):not(.resume-sheet *) { color: var(--ink-body); }
@@ -170,9 +187,9 @@ body {
 .dark .placeholder\:text-\[\#8c8c85\]::placeholder { color: var(--subtle); }
 
 .dark .border-\[\#e2e1dc\]:not(.resume-sheet):not(.resume-sheet *),
-.dark .divide-\[\#e2e1dc\] > :not(:first-child) { border-color: var(--line); }
+.dark .divide-\[\#e2e1dc\] > * { border-color: var(--line); }
 .dark .border-\[\#f2f2ee\]:not(.resume-sheet):not(.resume-sheet *),
-.dark .divide-\[\#f2f2ee\] > :not(:first-child) { border-color: #212723; }
+.dark .divide-\[\#f2f2ee\] > * { border-color: #1b222b; }
 .dark .border-\[\#cfcec6\]:not(.resume-sheet):not(.resume-sheet *),
 .dark .border-\[\#dcdbd4\]:not(.resume-sheet):not(.resume-sheet *) { border-color: var(--line-strong); }
 .dark .border-\[\#163a2e\]:not(.resume-sheet):not(.resume-sheet *),
@@ -180,14 +197,14 @@ body {
 .dark .border-\[\#163a2e\]\/20,
 .dark .border-\[\#163a2e\]\/25,
 .dark .border-\[\#163a2e\]\/30,
-.dark .border-\[\#163a2e\]\/40 { border-color: rgb(102 201 163 / 0.32); }
+.dark .border-\[\#163a2e\]\/40 { border-color: rgb(52 211 153 / 0.28); }
 .dark .hover\:border-\[\#cfcec6\]:hover { border-color: var(--line-strong); }
 .dark .hover\:border-\[\#163a2e\]:hover,
 .dark .hover\:border-\[\#163a2e\]\/40:hover,
 .dark .hover\:border-\[\#163a2e\]\/50:hover,
 .dark .hover\:border-\[\#163a2e\]\/60:hover { border-color: var(--forest-text); }
 
-/* Keep solid emerald primary CTAs readable with crisp white text */
+/* Keep nested emerald CTAs crystal clear in Night mode */
 .dark button.bg-\[\#163a2e\],
 .dark a.bg-\[\#163a2e\],
 .dark .bg-\[\#163a2e\].text-white {
@@ -196,15 +213,15 @@ body {
 }
 .dark .bg-\[\#163a2e\] .bg-white {
   background-color: #ffffff;
-  color: #163a2e;
+  color: #0b6e55;
 }
 .dark .bg-\[\#163a2e\] .text-white {
   color: #ffffff;
 }
 
-/* Semantic alert/badge washes in Night mode */
-.dark .bg-amber-50 { background-color: rgb(180 83 9 / 0.14); }
-.dark .bg-amber-100 { background-color: rgb(180 83 9 / 0.22); }
+/* Crisp translucent status badges & alerts in Night mode */
+.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.12); }
+.dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.2); }
 .dark .border-amber-200,
 .dark .border-amber-300 { border-color: rgb(245 158 11 / 0.34); }
 .dark .text-amber-700,
@@ -213,19 +230,25 @@ body {
 .dark .text-amber-950 { color: #fcd34d; }
 
 .dark .bg-rose-50,
-.dark .hover\:bg-rose-50:hover { background-color: rgb(190 18 60 / 0.14); }
+.dark .hover\:bg-rose-50:hover { background-color: rgb(244 63 94 / 0.12); }
 .dark .border-rose-200,
-.dark .border-rose-300 { border-color: rgb(244 63 94 / 0.35); }
+.dark .border-rose-300 { border-color: rgb(244 63 94 / 0.34); }
 .dark .text-rose-700,
+.dark .text-rose-800,
 .dark .hover\:text-rose-700:hover { color: #fda4af; }
 
-.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.14); }
-.dark .border-emerald-200 { border-color: rgb(16 185 129 / 0.32); }
+.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.12); }
+.dark .border-emerald-200 { border-color: rgb(16 185 129 / 0.3); }
 .dark .text-emerald-700,
 .dark .text-emerald-800 { color: #6ee7b7; }
 
+/* Elevated cards & input wells in Night mode */
+.dark .panel {
+  box-shadow: var(--shadow-card);
+}
+
 .dark body > header {
-  background-color: rgb(14 17 15 / 0.92);
+  background-color: rgb(9 11 14 / 0.85);
   border-color: var(--line);
 }
 
@@ -237,6 +260,8 @@ body {
 .dark input:not(.resume-sheet *),
 .dark select:not(.resume-sheet *),
 .dark textarea:not(.resume-sheet *) {
+  background-color: var(--muted-surface);
+  border-color: var(--line-strong);
   color: var(--ink);
   color-scheme: dark;
 }
