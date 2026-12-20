@@ -157,6 +157,11 @@ export function PricingSection({ defaultAudience = "b2b" }: { defaultAudience?: 
           <h2 className="mt-2 font-serif text-4xl tracking-tight text-[#111110]">
             Transparent rates for every market.
           </h2>
+          <p className="mt-1.5 text-xs text-[#5c5c57]">
+            {audience === "b2c"
+              ? "Priced ~10% below leading alternatives like Teal+, Rezi, Jobscan, and Resume Worded."
+              : "Priced ~10% below Remotive, We Work Remotely, Breezy HR, and Workable."}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

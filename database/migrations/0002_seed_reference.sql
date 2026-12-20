@@ -6,13 +6,13 @@ insert into pricing_regions (
   b2c_sprint_7d, b2c_pro_monthly, b2c_pass_90d, b2c_teardown,
   b2b_direct_job_post, b2b_featured_boost, b2b_hr_growth_monthly, b2b_agency_scale_monthly
 ) values
-  ('US',  'United States',  'USD', '$',   900,   1900,  3900,   5900,   9900,   4900,  24900,   59900),
-  ('UK',  'United Kingdom', 'GBP', '£',   700,   1500,  2900,   4900,   7900,   3900,  19900,   47900),
-  ('EU',  'European Union', 'EUR', '€',   800,   1700,  3500,   5500,   8900,   4500,  22900,   54900),
-  ('CA',  'Canada',         'CAD', 'C$', 1200,   2500,  5200,   7900,  12900,   6500,  32900,   79900),
-  ('AU',  'Australia',      'AUD', 'A$', 1400,   2900,  5900,   8900,  14900,   7500,  36900,   89900),
-  ('IN',  'India (PPP)',    'INR', '₹', 19900,  49900, 99900, 149900, 249900,  99900, 699900, 1799900),
-  ('ROW', 'Rest of World',  'USD', '$',   700,   1400,  2900,   4900,   6900,   3500,  17900,   44900)
+  ('US',  'United States',  'USD', '$',  1100,   2600,  6900,   6900,  26900,   8900,  16900,   29500),
+  ('UK',  'United Kingdom', 'GBP', '£',   900,   2100,  5500,   5500,  21500,   6900,  13500,   23500),
+  ('EU',  'European Union', 'EUR', '€',  1000,   2400,  6300,   6300,  24900,   7900,  15500,   26900),
+  ('CA',  'Canada',         'CAD', 'C$', 1500,   3500,  9400,   9400,  36500,  11900,  22900,   39900),
+  ('AU',  'Australia',      'AUD', 'A$', 1700,   3900, 10500,  10500,  40900,  13500,  25900,   44900),
+  ('IN',  'India (PPP)',    'INR', '₹', 29900,  69900, 179900, 199900, 499900, 179900, 449900,  799900),
+  ('ROW', 'Rest of World',  'USD', '$',   800,   1900,  4900,   4900,  19900,   6500,  12900,   21900)
 on conflict (region_code) do update set
   label = excluded.label,
   currency = excluded.currency,
