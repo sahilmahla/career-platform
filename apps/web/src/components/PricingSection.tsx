@@ -78,7 +78,7 @@ export function PricingSection({ defaultAudience = "b2b" }: { defaultAudience?: 
       price: pricing.b2c.pass90d,
       period: "one-time pass",
       desc: "Built for a realistic 1–3 month job search with zero churn guilt.",
-      items: ["Unlimited tailored resume versions", "DOCX + selectable-text PDF", "Unlimited interview & SkillMap", "CSV tracker export"],
+      items: ["Unlimited tailored resume versions", "DOCX + selectable-text PDF", "Unlimited interview & Coach", "CSV tracker export"],
       cta: "Choose 90-Day Pass",
       href: "/settings",
       primary: true,

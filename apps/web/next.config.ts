@@ -19,7 +19,12 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/roadmap",
-        destination: "/skillmap",
+        destination: "/coach",
+        permanent: true,
+      },
+      {
+        source: "/skillmap",
+        destination: "/coach",
         permanent: true,
       },
     ];

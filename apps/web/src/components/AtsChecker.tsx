@@ -418,10 +418,10 @@ export function AtsChecker({
                 Edit in Studio
               </Link>
               <Link
-                href="/skillmap"
+                href="/coach"
                 className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
               >
-                Open SkillMap
+                Open Coach
               </Link>
             </div>
           </div>

@@ -88,6 +88,7 @@ export function AccountPanel() {
       "cp_job_alerts",
       "cp_interview_story_bank",
       "cp_interview_readiness",
+      "cp_coach_boards_v1",
       "cp_roadmap_v2_state",
       "cp_roadmap_done",
       "cp_roadmap_notes",
