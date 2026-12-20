@@ -15,6 +15,7 @@ export interface AtsBoardEntry {
 }
 
 export const GREENHOUSE_BOARDS: AtsBoardEntry[] = [
+  { slug: "okta", company: "Okta" },
   { slug: "mongodb", company: "MongoDB" },
   { slug: "zscaler", company: "Zscaler" },
   { slug: "purestorage", company: "Pure Storage" },
@@ -22,20 +23,35 @@ export const GREENHOUSE_BOARDS: AtsBoardEntry[] = [
   { slug: "stripe", company: "Stripe" },
   { slug: "rubrik", company: "Rubrik" },
   { slug: "coupang", company: "Coupang" },
+  { slug: "highradius", company: "HighRadius", countryHint: "IN" },
   { slug: "inmobi", company: "InMobi", countryHint: "IN" },
+  { slug: "zenoti", company: "Zenoti", countryHint: "IN" },
   { slug: "celonis", company: "Celonis" },
+  { slug: "fivetran", company: "Fivetran" },
   { slug: "gitlab", company: "GitLab" },
   { slug: "toast", company: "Toast" },
   { slug: "commvault", company: "Commvault" },
   { slug: "elastic", company: "Elastic" },
   { slug: "twilio", company: "Twilio" },
+  { slug: "sumologic", company: "Sumo Logic" },
   { slug: "groww", company: "Groww", countryHint: "IN" },
+  { slug: "newrelic", company: "New Relic" },
   { slug: "datadog", company: "Datadog" },
   { slug: "anthropic", company: "Anthropic" },
   { slug: "airbnb", company: "Airbnb" },
   { slug: "druva", company: "Druva", countryHint: "IN" },
+  { slug: "flexport", company: "Flexport" },
+  { slug: "singlestore", company: "SingleStore" },
+  { slug: "braze", company: "Braze" },
+  { slug: "samsara", company: "Samsara" },
+  { slug: "yugabyte", company: "Yugabyte" },
   { slug: "coinbase", company: "Coinbase" },
   { slug: "cloudflare", company: "Cloudflare" },
+  { slug: "mixpanel", company: "Mixpanel" },
+  { slug: "starburst", company: "Starburst" },
+  { slug: "project44", company: "project44" },
+  { slug: "neo4j", company: "Neo4j" },
+  { slug: "launchdarkly", company: "LaunchDarkly" },
   { slug: "figma", company: "Figma" },
   { slug: "brex", company: "Brex" },
   { slug: "affirm", company: "Affirm" },
@@ -49,6 +65,21 @@ export const GREENHOUSE_BOARDS: AtsBoardEntry[] = [
   { slug: "chime", company: "Chime" },
   { slug: "contentful", company: "Contentful" },
   { slug: "n26", company: "N26" },
+  { slug: "spacex", company: "SpaceX" },
+  { slug: "lucidmotors", company: "Lucid Motors" },
+  { slug: "verkada", company: "Verkada" },
+  { slug: "qualtrics", company: "Qualtrics" },
+  { slug: "block", company: "Block" },
+  { slug: "asana", company: "Asana" },
+  { slug: "grafanalabs", company: "Grafana Labs" },
+  { slug: "gusto", company: "Gusto" },
+  { slug: "instacart", company: "Instacart" },
+  { slug: "vercel", company: "Vercel" },
+  { slug: "dropbox", company: "Dropbox" },
+  { slug: "duolingo", company: "Duolingo" },
+  { slug: "fastly", company: "Fastly" },
+  { slug: "sofi", company: "SoFi" },
+  { slug: "carta", company: "Carta" },
 ];
 
 export const LEVER_BOARDS: AtsBoardEntry[] = [
@@ -56,14 +87,29 @@ export const LEVER_BOARDS: AtsBoardEntry[] = [
   { slug: "meesho", company: "Meesho", countryHint: "IN" },
   { slug: "cred", company: "CRED", countryHint: "IN" },
   { slug: "zeta", company: "Zeta", countryHint: "IN" },
+  { slug: "mindtickle", company: "Mindtickle", countryHint: "IN" },
+  { slug: "acceldata", company: "Acceldata", countryHint: "IN" },
   { slug: "fampay", company: "FamPay", countryHint: "IN" },
+  { slug: "pocketfm", company: "Pocket FM", countryHint: "IN" },
+  { slug: "palantir", company: "Palantir" },
+  { slug: "ro", company: "Ro" },
   { slug: "hevo", company: "Hevo Data" },
 ];
 
 export const ASHBY_BOARDS: AtsBoardEntry[] = [
   { slug: "openai", company: "OpenAI" },
+  { slug: "harvey", company: "Harvey" },
+  { slug: "cognition", company: "Cognition" },
   { slug: "notion", company: "Notion" },
   { slug: "ramp", company: "Ramp" },
+  { slug: "plane", company: "Plane", countryHint: "IN" },
+  { slug: "cohere", company: "Cohere" },
+  { slug: "langchain", company: "LangChain" },
+  { slug: "mercor", company: "Mercor" },
+  { slug: "elevenlabs", company: "ElevenLabs" },
+  { slug: "supabase", company: "Supabase" },
+  { slug: "modal", company: "Modal" },
+  { slug: "writer", company: "Writer" },
   { slug: "linear", company: "Linear" },
   { slug: "perplexity", company: "Perplexity" },
 ];
@@ -76,6 +122,7 @@ export const SMARTRECRUITERS_BOARDS: AtsBoardEntry[] = [
   { slug: "Experian", company: "Experian", fetchIndiaSlice: true },
   { slug: "Freshworks", company: "Freshworks", fetchIndiaSlice: true },
   { slug: "AveryDennison", company: "Avery Dennison", fetchIndiaSlice: true },
+  { slug: "Continental", company: "Continental", fetchIndiaSlice: true },
   { slug: "WesternDigital", company: "Western Digital", fetchIndiaSlice: true },
 ];
 
@@ -117,8 +164,8 @@ interface GreenhouseResponse {
 export class GreenhouseSource implements JobSource {
   readonly name = "greenhouse" as const;
 
-  async fetchJobs(limit = 10_000): Promise<NormalizedJob[]> {
-    const settled = await runPool(GREENHOUSE_BOARDS, 10, async (board) => {
+  async fetchJobs(limit = 20_000): Promise<NormalizedJob[]> {
+    const settled = await runPool(GREENHOUSE_BOARDS, 16, async (board) => {
       const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs`, {
         headers: { Accept: "application/json", "User-Agent": UA },
         signal: AbortSignal.timeout(8_000),
@@ -265,8 +312,8 @@ interface AshbyResponse {
 export class AshbySource implements JobSource {
   readonly name = "ashby" as const;
 
-  async fetchJobs(limit = 3_000): Promise<NormalizedJob[]> {
-    const settled = await runPool(ASHBY_BOARDS, 5, async (board) => {
+  async fetchJobs(limit = 5_000): Promise<NormalizedJob[]> {
+    const settled = await runPool(ASHBY_BOARDS, 10, async (board) => {
       const res = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${board.slug}`, {
         headers: { Accept: "application/json", "User-Agent": UA },
         signal: AbortSignal.timeout(9_000),
@@ -343,17 +390,17 @@ interface SmartRecruitersResponse {
 export class SmartRecruitersSource implements JobSource {
   readonly name = "smartrecruiters" as const;
 
-  async fetchJobs(limit = 4_000): Promise<NormalizedJob[]> {
+  async fetchJobs(limit = 6_000): Promise<NormalizedJob[]> {
     const tasks: Array<{ slug: string; company: string; country?: string; offset: number }> = [];
     for (const board of SMARTRECRUITERS_BOARDS) {
-      // Pull global head page + full India slices (up to 400 per large MNC) for rich India coverage.
+      // Pull global head page + complete India slices (all 659 Bosch, all 347 Eurofins, etc.).
       tasks.push({ slug: board.slug, company: board.company, offset: 0 });
       if (board.fetchIndiaSlice) {
         const indiaOffsets =
           board.slug === "BoschGroup"
-            ? [0, 100, 200, 300]
+            ? [0, 100, 200, 300, 400, 500, 600]
             : board.slug === "Eurofins"
-              ? [0, 100, 200]
+              ? [0, 100, 200, 300]
               : [0];
         for (const offset of indiaOffsets) {
           tasks.push({ slug: board.slug, company: board.company, country: "in", offset });

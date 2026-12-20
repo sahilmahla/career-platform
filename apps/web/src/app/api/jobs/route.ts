@@ -218,7 +218,7 @@ export async function GET(request: Request) {
       globalThis.__cpLiveJobsCache.expiresAt < Date.now() ||
       !globalThis.__cpLiveJobsCache.enriched
     ) {
-      const { jobs, sources } = await fetchFromEnabledSources(10_000);
+      const { jobs, sources } = await fetchFromEnabledSources(20_000);
       const enriched = jobs.map(enrichJob);
       const indiaCount = enriched.filter((j) => j._countries.includes("IN")).length;
       const directCount = enriched.filter((j) => j._isDirectEmployer).length;
