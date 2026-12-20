@@ -3,7 +3,9 @@
 import { AlertTriangle, ArrowRight, Check, FileText, Printer, Trash2, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import type { AtsAnalysisResult, AtsAuditV2Result } from "@/modules/ats/analyzer";
+import { checkNumericLimit, getLocalUsage, incrementLocalUsage } from "@/modules/billing/entitlements";
 
 interface ExtendedAnalysis extends AtsAnalysisResult {
   audit?: AtsAuditV2Result;
@@ -50,6 +52,7 @@ export function AtsChecker({
   subheading = "Drop a PDF, DOCX, or TXT file. Run a general ATS audit or match directly against any job description.",
   compact = false,
 }: AtsCheckerProps) {
+  const { entitlements, bumpUsage, openUpgradeModal } = useAuth();
   const [auditMode, setAuditMode] = useState<"targeted" | "general">(
     initialJobDescription ? "targeted" : "targeted",
   );
@@ -115,6 +118,14 @@ export function AtsChecker({
       return;
     }
 
+    const atsQuota = checkNumericLimit(entitlements.atsChecksPerMonth, getLocalUsage("ats_checks"));
+    if (!atsQuota.allowed) {
+      openUpgradeModal(
+        `You used all ${atsQuota.limit} free ATS checks this month. Upgrade for unlimited checks and full audits.`,
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       let response: Response;
@@ -142,6 +153,8 @@ export function AtsChecker({
       }
       setResult(typed);
       setActiveTab("overview");
+      incrementLocalUsage("ats_checks");
+      bumpUsage();
       try {
         localStorage.setItem(PREV_SCORE_KEY, String(typed.overallScore));
         if (typed.extractedText) localStorage.setItem("cp_resume_draft", typed.extractedText);

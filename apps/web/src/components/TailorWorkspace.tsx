@@ -3,6 +3,8 @@
 import { ArrowRight, Check, Copy, FileText, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
+import { checkNumericLimit, getLocalUsage, incrementLocalUsage } from "@/modules/billing/entitlements";
 import type { TailorResult } from "@/modules/resumes/diff";
 
 const INPUT_CLS =
@@ -27,6 +29,7 @@ const STUDIO_VERSIONS_KEY = "cp_resume_studio_v3_versions";
 const STUDIO_ACTIVE_KEY = "cp_resume_studio_v3_active";
 
 export function TailorWorkspace() {
+  const { entitlements, bumpUsage, openUpgradeModal } = useAuth();
   const [resumeText, setResumeText] = useState("");
   const [resumeFilename, setResumeFilename] = useState<string | null>(null);
   const [jobTitle, setJobTitle] = useState("");
@@ -88,6 +91,13 @@ export function TailorWorkspace() {
 
   async function handleTailor(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const quota = checkNumericLimit(entitlements.tailorDraftsPerMonth, getLocalUsage("tailor_drafts"));
+    if (!quota.allowed) {
+      openUpgradeModal(
+        `You used all ${quota.limit} free tailoring drafts this month. Upgrade for unlimited evidence-locked tailoring.`,
+      );
+      return;
+    }
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -105,6 +115,8 @@ export function TailorWorkspace() {
       }
       const typed = data as TailorResult;
       setResult(typed);
+      incrementLocalUsage("tailor_drafts");
+      bumpUsage();
       const nextEdited: Record<string, string> = {};
       const nextDec: Record<string, "accepted" | "rejected"> = {};
       for (const d of typed.diffs) {

@@ -373,7 +373,7 @@ export function autoScheduleWeeks(cards: CoachCard[], weeklyHours: number): Coac
   const scheduledActive = active.map((c) => {
     // Move to next week if this card would blow past the weekly cap by more than 25%
     // (always allow at least one card per week so large cards don't deadlock).
-    if (used > 0 && used + c.hours > cap * 1.25) {
+    if (used > 0 && used + c.hours > cap) {
       week += 1;
       used = 0;
     }
@@ -391,6 +391,68 @@ export function autoScheduleWeeks(cards: CoachCard[], weeklyHours: number): Coac
     if (c.column === "done") return c;
     return { ...c, week: weekMap.get(c.id) ?? c.week };
   });
+}
+
+/**
+ * Splits oversized single-topic cards (> weeklyHours) into Part 1 / Part 2
+ * chunks so every generated week stays realistically <= weeklyHours.
+ */
+function splitOversizedCards(cards: CoachCard[], weeklyHours: number): CoachCard[] {
+  const cap = Math.max(2, Math.floor(weeklyHours));
+  const out: CoachCard[] = [];
+
+  for (const card of cards) {
+    // Allow minor rounding overshoot (<= 2h) to avoid spawning noisy 1–2h micro-cards.
+    if (card.column === "done" || card.hours <= cap) {
+      out.push(card);
+      continue;
+    }
+    const maxParts = 2;
+    const rawParts = Math.ceil(card.hours / cap);
+    const parts = Math.min(maxParts, rawParts);
+    const scaledHours = rawParts > maxParts ? cap * maxParts : card.hours;
+    const baseHours = Math.floor(scaledHours / parts);
+    const remainder = scaledHours - baseHours * parts;
+    for (let i = 0; i < parts; i++) {
+      const partHours = Math.min(cap, baseHours + (i < remainder ? 1 : 0));
+      const partSubtasks = card.subtasks.filter((_, sIdx) => sIdx % parts === i);
+      out.push({
+        ...card,
+        id: i === 0 ? card.id : `${card.id}-p${i + 1}`,
+        title: `${card.title} (Part ${i + 1}/${parts})`,
+        hours: partHours,
+        subtasks: partSubtasks.length > 0 ? partSubtasks : i === 0 ? card.subtasks : [],
+        resources: i === 0 ? card.resources : [],
+        practiceTask:
+          i === parts - 1
+            ? card.practiceTask
+            : `Complete core concepts for part ${i + 1} of ${parts}.`,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Ranks high-signal hiring skills ahead of lower-leverage filler topics
+ * (e.g., PostgreSQL, REST APIs, Auth, Docker, Testing before Git Internals).
+ */
+function topicImpactScore(title: string, priority: CardPriority): number {
+  const l = title.toLowerCase();
+  let score = priority === "core" ? 20 : 5;
+  if (/\b(sql|postgres|database|schema|modeling|rest|api|openapi|auth|oauth|rbac|docker|container|kubernetes|k8s|redis|cache|rag|llm|eval|system design|security|testing|ci\/cd|async|pipeline|react|typescript)\b/.test(l)) {
+    score += 18;
+  }
+  if (/\b(backend language|one backend language)\b/.test(l)) {
+    score += 16;
+  }
+  if (/\b(http|dns|tls|linux|observability|logging|metrics|message queue|kafka|grpc|cloud|aws|terraform|opentofu)\b/.test(l)) {
+    score += 8;
+  }
+  if (/\b(git internals|code hygiene|shell basics|editor|markdown|html basics)\b/.test(l)) {
+    score -= 16;
+  }
+  return score;
 }
 
 export function getBoardStats(board: CoachBoard) {
@@ -987,14 +1049,19 @@ export function applyCoachPrompt(
       })),
     );
 
-    const corePool = allCandidates.filter((c) => c.priority === "core");
-    const baseSlice = corePool.slice(0, 8).map((c, idx): CoachCard => {
+    const corePool = allCandidates
+      .slice()
+      .sort((a, b) => topicImpactScore(b.title, b.priority) - topicImpactScore(a.title, a.priority));
+    const maxTopics = targetWeeks && targetWeeks <= 10 ? 4 : 8;
+    const baseSlice: CoachCard[] = [];
+    const seenKnownIds = new Set<string>();
+    for (const c of corePool) {
       const card: CoachCard = {
-        id: makeCardId(idx),
+        id: makeCardId(baseSlice.length),
         title: c.title,
         kind: "skill",
         column: "todo",
-        priority: "core",
+        priority: c.priority,
         week: 1,
         hours: c.hours,
         note: c.summary,
@@ -1005,14 +1072,20 @@ export function applyCoachPrompt(
       };
       const matchedKnown = knownTerms.find((k) => cardMatchesTerm(card, k));
       if (matchedKnown) {
-        return {
-          ...card,
-          column: "done",
-          note: `Marked done based on "${matchedKnown}". ${card.note}`,
-        };
+        if (!seenKnownIds.has(c.title)) {
+          seenKnownIds.add(c.title);
+          baseSlice.push({
+            ...card,
+            column: "done",
+            note: `Marked done based on "${matchedKnown}". ${card.note}`,
+          });
+        }
+        continue;
       }
-      return card;
-    });
+      if (baseSlice.filter((x) => x.column !== "done").length < maxTopics) {
+        baseSlice.push(card);
+      }
+    }
 
     const firstProj = role.phases[0]?.milestoneProject;
     if (firstProj) {
@@ -1047,7 +1120,7 @@ export function applyCoachPrompt(
       compressedCount = trimmed.compressed;
     }
 
-    finalCards = autoScheduleWeeks(finalCards, weeklyHours);
+    finalCards = autoScheduleWeeks(splitOversizedCards(finalCards, weeklyHours), weeklyHours);
     cards = finalCards;
     goal = raw.length <= 120 ? raw : `Become a ${role.title}`;
     name = `${role.shortTitle} Plan`;

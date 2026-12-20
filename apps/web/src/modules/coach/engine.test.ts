@@ -9,11 +9,11 @@ import {
   normalizeBoard,
 } from "./engine";
 
-test("coach honors already-known skill synonyms and fits target week budget", () => {
+test("coach honors already-known skill synonyms, prioritizes high-signal topics, and balances every week", () => {
   const blank = createBlankBoard();
   const { board } = applyCoachPrompt(
     blank,
-    "I want to become a backend engineer in 10 weeks, 8h/week, I already know Python and Git",
+    "I want to become a backend engineer in 10 weeks, 8h/week, I already know Python",
   );
 
   assert.equal(board.weeklyHours, 8);
@@ -24,11 +24,26 @@ test("coach honors already-known skill synonyms and fits target week budget", ()
   assert.ok(langCard, "expected backend language card");
   assert.equal(langCard.column, "done");
 
-  const gitCard = board.cards.find((c) => c.title.toLowerCase().includes("git"));
-  assert.ok(gitCard, "expected git card");
-  assert.equal(gitCard.column, "done");
+  // Starter plan fits comfortably within the free 10-card board limit.
+  assert.ok(board.cards.length <= 10, `expected <= 10 cards, got ${board.cards.length}`);
 
-  // Active remaining hours must realistically respect the 80h budget (within slight rounding tolerance).
+  // High-signal backend skills must be prioritized over Git Internals.
+  assert.ok(
+    !board.cards.some((c) => c.title.toLowerCase().includes("git internals")),
+    "expected Git Internals to be demoted below higher-impact backend skills",
+  );
+
+  // Every active week must realistically stay <= weeklyHours (zero overloaded weeks out of the box).
+  const active = board.cards.filter((c) => c.column !== "done");
+  const weekTotals = new Map<number, number>();
+  for (const c of active) {
+    weekTotals.set(c.week, (weekTotals.get(c.week) ?? 0) + c.hours);
+  }
+  for (const [wk, hrs] of weekTotals) {
+    assert.ok(hrs <= board.weeklyHours, `expected Week ${wk} <= ${board.weeklyHours}h, got ${hrs}h`);
+  }
+
+  // Active remaining hours must realistically respect the 80h budget.
   const stats = getBoardStats(board);
   assert.ok(stats.remainingHours <= 84, `expected <= 84h remaining, got ${stats.remainingHours}h`);
   assert.ok(stats.maxWeek >= 1);

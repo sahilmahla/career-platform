@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getCurrentUser } from "@/lib/auth";
+import { isDatabaseConfigured } from "@/lib/db";
 import { redactPii, restorePii } from "@/lib/pii";
 import { checkRateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
 import { isExternalModelEnabled, runRedactedCompletion } from "@/modules/ai-gateway";
+import { getEntitlements } from "@/modules/billing/entitlements";
 
 export const runtime = "nodejs";
 
@@ -157,6 +160,22 @@ export async function POST(request: Request) {
   const hasServer = isExternalModelEnabled();
   if (!hasServer && !body.byo) {
     return NextResponse.json({ available: false }, { status: 200 });
+  }
+
+  // Server-funded AI requires an active paid plan when accounts are live.
+  // Users supplying their own free-tier API key can always run Coach directly.
+  if (!body.byo && isDatabaseConfigured()) {
+    const user = await getCurrentUser();
+    const ent = getEntitlements(user?.plan ?? "free", user?.planExpiresAt ?? null);
+    if (!ent.coachServerAi) {
+      return NextResponse.json(
+        {
+          error: "Built-in live AI coaching is included on paid plans. Upgrade or connect your own free-tier API key under Model settings.",
+          upgradeRequired: true,
+        },
+        { status: 402 },
+      );
+    }
   }
 
   const historyText = (body.history ?? [])

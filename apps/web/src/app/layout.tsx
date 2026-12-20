@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
+import { AuthProvider } from "@/components/AuthProvider";
 import { CommandPalette } from "@/components/CommandPalette";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
@@ -81,10 +82,12 @@ export default function RootLayout({
           Skip to content
         </a>
         <RegionProvider>
-          <Navbar />
-          <div id="main-content" className="flex-1">{children}</div>
-          <Footer />
-          <CommandPalette />
+          <AuthProvider>
+            <Navbar />
+            <div id="main-content" className="flex-1">{children}</div>
+            <Footer />
+            <CommandPalette />
+          </AuthProvider>
         </RegionProvider>
       </body>
     </html>

@@ -2,6 +2,8 @@
 
 import { ArrowRight, BookOpen, CheckCircle2, Clock, Download, MessageSquare, Mic, MicOff, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
+import { checkNumericLimit, getLocalUsage, incrementLocalUsage } from "@/modules/billing/entitlements";
 import type { AnswerFeedback, InterviewQuestion } from "@/modules/interview/generator";
 
 type Readiness = "todo" | "practicing" | "ready";
@@ -53,6 +55,7 @@ interface SpeechRecLike {
 }
 
 export function InterviewPrep() {
+  const { entitlements, bumpUsage, openUpgradeModal } = useAuth();
   const [tab, setTab] = useState<"mock" | "stories" | "ask">("mock");
   const [roleTitle, setRoleTitle] = useState("");
   const [jobDescription, setJobDescription] = useState("");
@@ -116,6 +119,16 @@ export function InterviewPrep() {
 
   async function generate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const quota = checkNumericLimit(
+      entitlements.interviewSessionsPerMonth,
+      getLocalUsage("interview_sessions"),
+    );
+    if (!quota.allowed) {
+      openUpgradeModal(
+        `You used all ${quota.limit} free mock interview rounds this month. Upgrade for unlimited rounds.`,
+      );
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -137,6 +150,8 @@ export function InterviewPrep() {
       const list = (data.questions ?? []) as InterviewQuestion[];
       setQuestions(list);
       setActiveId(list[0]?.id ?? null);
+      incrementLocalUsage("interview_sessions");
+      bumpUsage();
     } catch {
       setError("Network error while generating questions.");
     } finally {

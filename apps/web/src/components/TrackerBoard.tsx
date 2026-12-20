@@ -2,6 +2,7 @@
 
 import { Calendar, Download, LayoutGrid, List, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { OfferComparePanel } from "@/components/OfferComparePanel";
 
 type Status = "saved" | "applied" | "screening" | "interview" | "offer" | "rejected" | "archived";
@@ -34,6 +35,7 @@ function followUpState(dateStr?: string): "overdue" | "today" | "upcoming" | nul
 }
 
 export function TrackerBoard() {
+  const { entitlements, openUpgradeModal } = useAuth();
   const [items, setItems] = useState<ApplicationItem[]>([]);
   const [mode, setMode] = useState<"account" | "local">("local");
   const [view, setView] = useState<"table" | "kanban">("kanban");
@@ -88,6 +90,12 @@ export function TrackerBoard() {
   async function addItem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (entitlements.trackerApps !== null && items.length >= entitlements.trackerApps) {
+      openUpgradeModal(
+        `Free plan tracks up to ${entitlements.trackerApps} applications. Upgrade for unlimited tracking and CSV export.`,
+      );
+      return;
+    }
 
     if (mode === "account") {
       const res = await fetch("/api/applications", {
@@ -167,6 +175,10 @@ export function TrackerBoard() {
   }
 
   function exportCsv() {
+    if (!entitlements.csvExport) {
+      openUpgradeModal("CSV export is included on Sprint, 90-Day Pass, and Pro Monthly plans.");
+      return;
+    }
     const header = ["company", "role", "status", "contact", "salary", "resume_version", "follow_up", "url", "notes", "updated_at"];
     const escape = (v: string) => `"${v.replaceAll('"', '""')}"`;
     const rows = items.map((it) =>
