@@ -1,10 +1,19 @@
 import { query } from "@/lib/db";
 import { deduplicateJobs } from "./dedup";
+import { AdzunaSource } from "./sources/adzuna";
+import {
+  AshbySource,
+  GreenhouseSource,
+  LeverSource,
+  SmartRecruitersSource,
+} from "./sources/ats-boards";
 import {
   ArbeitnowSource,
   HimalayasSource,
   JobicySource,
+  RemoteOkSource,
   RemotiveSource,
+  WorkingNomadsSource,
 } from "./sources/public-feeds";
 import { UsaJobsSource } from "./sources/usajobs";
 import type { JobSource, NormalizedJob } from "./sources/types";
@@ -19,17 +28,25 @@ export interface SyncSummary {
 
 export function getEnabledSources(): JobSource[] {
   const sources: JobSource[] = [
-    new RemotiveSource(),
+    new GreenhouseSource(),
+    new SmartRecruitersSource(),
+    new LeverSource(),
+    new AshbySource(),
+    new ArbeitnowSource(),
     new JobicySource(),
     new HimalayasSource(),
-    new ArbeitnowSource(),
+    new RemoteOkSource(),
+    new WorkingNomadsSource(),
+    new RemotiveSource(),
   ];
+  const adzuna = new AdzunaSource();
+  if (adzuna.isConfigured()) sources.push(adzuna);
   const usaJobs = new UsaJobsSource();
   if (usaJobs.isConfigured()) sources.push(usaJobs);
   return sources;
 }
 
-export async function fetchFromEnabledSources(limitPerSource = 200): Promise<{
+export async function fetchFromEnabledSources(limitPerSource = 10_000): Promise<{
   jobs: ReturnType<typeof deduplicateJobs>;
   sources: Array<{ source: string; count: number; error?: string }>;
 }> {
@@ -116,7 +133,7 @@ export async function syncJobsToDatabase(limitPerSource = 100): Promise<SyncSumm
   const stale = await query(
     `update jobs
      set is_active = false, updated_at = now()
-     where source in ('remotive', 'arbeitnow', 'jobicy', 'himalayas', 'usajobs')
+     where source in ('remotive', 'arbeitnow', 'jobicy', 'himalayas', 'remoteok', 'workingnomads', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'adzuna', 'usajobs')
        and is_active = true
        and (
          last_seen_at < now() - interval '7 days'

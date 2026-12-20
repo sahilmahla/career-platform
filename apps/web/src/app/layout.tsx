@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AudienceProvider } from "@/components/AudienceProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -10,25 +10,17 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { brand } from "@/config/brand";
 import "./globals.css";
 
-const instrumentSerif = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
+const plusJakartaSans = Plus_Jakarta_Sans({
+  weight: ["400", "500", "600", "700", "800"],
   subsets: ["latin"],
-  variable: "--font-instrument-serif",
+  variable: "--font-sans-ui",
   display: "swap",
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-  variable: "--font-ibm-plex-sans",
-  display: "swap",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
+const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600"],
   subsets: ["latin"],
-  variable: "--font-ibm-plex-mono",
+  variable: "--font-mono-ui",
   display: "swap",
 });
 
@@ -77,15 +69,15 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${instrumentSerif.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body className="flex min-h-screen flex-col bg-[#fafaf8] font-sans text-[#111110] antialiased">
+      <body className="flex min-h-screen flex-col bg-[#f7f9fb] font-sans text-[#0f172a] antialiased">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-[#163a2e] focus:px-3 focus:py-1.5 focus:text-xs focus:font-medium focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#047857] focus:px-3.5 py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
         >
           Skip to content
         </a>

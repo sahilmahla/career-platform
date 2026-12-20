@@ -28,8 +28,8 @@ export const JOB_COUNTRY_OPTIONS: Array<{ code: string; label: string }> = [
 const COUNTRY_PATTERNS: Array<{ code: string; re: RegExp; eu?: boolean }> = [
   { code: "GLOBAL", re: /\b(worldwide|anywhere|global|all countries|international|remote only|remote\s*-\s*global)\b/i },
   { code: "IN", re: /\b(india|bengaluru|bangalore|mumbai|hyderabad|pune|chennai|delhi|ncr|noida|gurgaon|gurugram|kolkata|ahmedabad|jaipur|kochi|indore|chandigarh)\b/i },
-  { code: "US", re: /\b(united states|usa|u\.s\.a\.|u\.s\.|new york|san francisco|seattle|austin|boston|chicago|los angeles|denver|atlanta|miami|dallas|san jose|california|texas|florida|washington|americas|north america)\b|,\s*(ca|ny|tx|wa|ma|il|co|fl|ga|nc|va|pa|oh|mi|az)\b/i },
-  { code: "UK", re: /\b(united kingdom|u\.k\.|great britain|england|scotland|wales|london|manchester|bristol|edinburgh|cambridge|oxford|birmingham|leeds|glasgow)\b/i },
+  { code: "US", re: /\b(united states|usa|u\.s\.a\.|u\.s\.|us\s*-\s*remote|remote\s*-\s*us|\bus\b|new york|san francisco|seattle|austin|boston|chicago|los angeles|denver|atlanta|miami|dallas|san jose|california|texas|florida|washington|americas|north america)\b|,\s*(ca|ny|tx|wa|ma|il|co|fl|ga|nc|va|pa|oh|mi|az)\b/i },
+  { code: "UK", re: /\b(united kingdom|u\.k\.|\buk\b|uk\s*-\s*remote|remote\s*-\s*uk|great britain|england|scotland|wales|london|manchester|bristol|edinburgh|cambridge|oxford|birmingham|leeds|glasgow)\b/i },
   { code: "CA", re: /\b(canada|toronto|vancouver|montreal|ottawa|calgary|edmonton|waterloo|ontario|british columbia|quebec|north america)\b/i },
   { code: "AU", re: /\b(australia|sydney|melbourne|brisbane|perth|adelaide|canberra|new zealand|auckland|wellington|apac)\b/i },
   { code: "DE", re: /\b(germany|deutschland|berlin|munich|münchen|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|leipzig|karlsruhe|bonn|heidelberg|dach)\b/i, eu: true },
@@ -65,7 +65,7 @@ export function inferJobCountries(
   // "Worldwide/Anywhere" phrase, classify it as ROW instead of falsely marking
   // country-restricted roles (e.g. "Belize", "Brazil", "Japan") as GLOBAL.
   if (out.size === 0) {
-    if (!loc || /\b(remote|flexible|anywhere)\b/i.test(loc)) {
+    if (!loc || /\b(anywhere|worldwide|global)\b/i.test(loc) || /^remote$/i.test(loc) || /^flexible$/i.test(loc)) {
       out.add("GLOBAL");
     } else {
       out.add("ROW");

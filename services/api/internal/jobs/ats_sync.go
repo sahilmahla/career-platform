@@ -237,3 +237,82 @@ func FetchAshbyBoard(ctx context.Context, client *http.Client, companySlug, comp
 	}
 	return out, nil
 }
+
+// FetchSmartRecruitersBoard fetches an employer's public SmartRecruiters postings JSON.
+// Optional countryCode (e.g. "in") narrows the slice to a target country for high-volume regional sync.
+func FetchSmartRecruitersBoard(ctx context.Context, client *http.Client, companySlug, companyName, countryCode string, offset int) ([]Listing, int, error) {
+	if !validBoardSlug.MatchString(companySlug) {
+		return nil, 0, fmt.Errorf("invalid smartrecruiters board slug")
+	}
+	var payload struct {
+		TotalFound int `json:"totalFound"`
+		Content    []struct {
+			ID           string `json:"id"`
+			Name         string `json:"name"`
+			ReleasedDate string `json:"releasedDate"`
+			Location     struct {
+				City    string `json:"city"`
+				Region  string `json:"region"`
+				Country string `json:"country"`
+				Remote  bool   `json:"remote"`
+				Hybrid  bool   `json:"hybrid"`
+			} `json:"location"`
+		} `json:"content"`
+	}
+	endpoint := fmt.Sprintf("https://api.smartrecruiters.com/v1/companies/%s/postings?limit=100&offset=%d", companySlug, offset)
+	if cc := strings.ToLower(strings.TrimSpace(countryCode)); len(cc) == 2 {
+		endpoint += "&country=" + cc
+	}
+	if err := safeJSONGet(ctx, client, endpoint, &payload); err != nil {
+		return nil, 0, err
+	}
+	now := time.Now().UTC()
+	out := make([]Listing, 0, len(payload.Content))
+	for _, j := range payload.Content {
+		if j.ID == "" || strings.TrimSpace(j.Name) == "" {
+			continue
+		}
+		targetURL := "https://jobs.smartrecruiters.com/" + companySlug + "/" + j.ID
+		if !IsSafeDirectURL(targetURL, false) {
+			continue
+		}
+		locParts := []string{}
+		if s := strings.TrimSpace(j.Location.City); s != "" {
+			locParts = append(locParts, s)
+		}
+		if s := strings.TrimSpace(j.Location.Region); s != "" {
+			locParts = append(locParts, s)
+		}
+		if s := strings.ToUpper(strings.TrimSpace(j.Location.Country)); s != "" {
+			locParts = append(locParts, s)
+		}
+		loc := strings.Join(locParts, ", ")
+		workMode := inferWorkMode(loc, "")
+		if j.Location.Remote {
+			workMode = "remote"
+		} else if j.Location.Hybrid {
+			workMode = "hybrid"
+		}
+		var posted *time.Time
+		if t, err := time.Parse(time.RFC3339, j.ReleasedDate); err == nil {
+			posted = &t
+		}
+		l := Listing{
+			Source:          SourceEmployerATS,
+			SourceJobID:     "sr-" + companySlug + "-" + j.ID,
+			SourceURL:       targetURL,
+			CompanyName:     companyName,
+			Title:           strings.TrimSpace(j.Name),
+			Location:        loc,
+			WorkMode:        workMode,
+			DescriptionText: fmt.Sprintf("%s is hiring a %s (%s).", companyName, strings.TrimSpace(j.Name), loc),
+			PostedAt:        posted,
+			CompanyVerified: true,
+		}
+		l.Category = ClassifyCategory(l.Title, l.DescriptionText)
+		l.DedupKey = CanonicalDedupKey(l.CompanyName, l.Title, l.Location)
+		l.QualityScore, l.FreshnessBadge = ComputeQualityScore(l, now)
+		out = append(out, l)
+	}
+	return out, payload.TotalFound, nil
+}

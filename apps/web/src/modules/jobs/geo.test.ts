@@ -11,6 +11,14 @@ test("inferJobCountries recognizes India, US, UK, EU, and Global locations", () 
   assert.ok(inferJobCountries("Worldwide / Anywhere").includes("GLOBAL"));
   assert.deepEqual(inferJobCountries("Belize"), ["ROW"]);
   assert.equal(matchesCountryFilter(inferJobCountries("Belize"), "IN", "country_global"), false);
+
+  const usRemote = inferJobCountries("US - Remote");
+  assert.ok(usRemote.includes("US") && !usRemote.includes("GLOBAL"));
+  assert.equal(matchesCountryFilter(usRemote, "IN", "country_global"), false);
+
+  const ukRemote = inferJobCountries("Remote - UK");
+  assert.ok(ukRemote.includes("UK") && !ukRemote.includes("GLOBAL"));
+  assert.equal(matchesCountryFilter(ukRemote, "IN", "country_global"), false);
 });
 
 test("matchesCountryFilter supports country, country+global, and global scopes", () => {

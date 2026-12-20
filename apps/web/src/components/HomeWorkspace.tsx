@@ -1,238 +1,409 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, EyeOff, FileCheck2, Inbox, Plus, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FileCheck2,
+  Inbox,
+  Plus,
+  Quote,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { AtsChecker } from "@/components/AtsChecker";
 import { useAudience } from "@/components/AudienceProvider";
 import { PricingSection } from "@/components/PricingSection";
 import { brand } from "@/config/brand";
 import { ROLE_SEO_GUIDES } from "@/data/roles";
 
-const DEMO_SHORTLIST = [
-  { rank: 1, name: "Candidate A", score: 92, skills: "Go · PostgreSQL · Docker", gate: "Passed" },
-  { rank: 2, name: "Candidate B", score: 84, skills: "Go · SQL · REST APIs", gate: "Passed" },
-  { rank: 3, name: "Candidate C", score: 58, skills: "Python · Flask", gate: "Missing Go" },
+interface DemoCandidate {
+  rank: number;
+  blindLabel: string;
+  realName: string;
+  score: number;
+  experience: string;
+  matched: string[];
+  missing: string[];
+  gate: string;
+  passed: boolean;
+  evidenceQuote: string;
+}
+
+const DEMO_SHORTLIST: DemoCandidate[] = [
+  {
+    rank: 1,
+    blindLabel: "Candidate A",
+    realName: "Ananya Sharma",
+    score: 92,
+    experience: "6 yrs · Backend Systems",
+    matched: ["Go", "PostgreSQL", "Docker", "Kubernetes", "gRPC"],
+    missing: [],
+    gate: "Passed all gates",
+    passed: true,
+    evidenceQuote:
+      "“Designed Go microservice pipeline processing 14k req/s backed by partitioned PostgreSQL with zero-downtime migrations.”",
+  },
+  {
+    rank: 2,
+    blindLabel: "Candidate B",
+    realName: "Daniel Brooks",
+    score: 84,
+    experience: "4 yrs · Platform API",
+    matched: ["Go", "SQL", "REST APIs", "Redis"],
+    missing: ["Kubernetes"],
+    gate: "Passed core",
+    passed: true,
+    evidenceQuote:
+      "“Cut p95 checkout latency from 410ms to 120ms by rewriting hot SQL queries and introducing connection pooling in Go.”",
+  },
+  {
+    rank: 3,
+    blindLabel: "Candidate C",
+    realName: "Priya Menon",
+    score: 58,
+    experience: "3 yrs · Web Services",
+    matched: ["Python", "Flask", "PostgreSQL"],
+    missing: ["Go", "Docker"],
+    gate: "Missing Go",
+    passed: false,
+    evidenceQuote:
+      "“Built REST endpoints in Python/Flask for internal billing reconciliation and automated nightly CSV reports.”",
+  },
 ];
+
+function ScoreRing({ value, size = 44 }: { value: number; size?: number }) {
+  const stroke = 3.5;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (value / 100) * circ;
+  const strokeColor = value >= 80 ? "#10b981" : value >= 65 ? "#f59e0b" : "#94a3b8";
+
+  return (
+    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg className="-rotate-90" width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={stroke}
+          className="text-slate-200 dark:text-white/10"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          style={{ transition: "stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+        />
+      </svg>
+      <span className="absolute font-mono text-[10px] font-bold text-slate-900 tabular-nums dark:text-white">
+        {value}
+      </span>
+    </div>
+  );
+}
 
 export function HomeWorkspace() {
   const { audience, setAudience } = useAudience();
+  const [selectedRank, setSelectedRank] = useState<number>(1);
+  const [blindMode, setBlindMode] = useState<boolean>(true);
+  const activeCandidate = DEMO_SHORTLIST.find((c) => c.rank === selectedRank) ?? DEMO_SHORTLIST[0]!;
 
   return (
     <>
-      {audience === "b2b" ? (
-        /* DEFAULT: B2B Employer / HR Hiring Desk */
-        <section className="hero-surface border-b border-[#e2e1dc]">
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 lg:grid-cols-12 lg:py-16">
-            <div className="lg:col-span-5">
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-[#163a2e]/20 bg-[#eef3f0] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#163a2e]">
-                <ShieldCheck className="h-3 w-3" /> For Employers, HR &amp; Agencies
-              </p>
-              <h1 className="mt-4 font-serif text-5xl leading-[1.03] tracking-tight text-[#111110] sm:text-6xl">
-                Screen resumes on <em>real</em> evidence.
+      {audience === "employers" ? (
+        /* DEFAULT: Hiring Teams & Employers Desk */
+        <section className="hero-surface border-b border-slate-200/80 dark:border-white/10">
+          <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-14 lg:grid-cols-12 lg:py-20">
+            <div className="animate-fade-up lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/8 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                For Hiring Teams, HR &amp; Recruiting Agencies
+              </div>
+
+              <h1 className="mt-5 font-serif text-4xl leading-[1.06] text-slate-950 sm:text-5xl lg:text-[54px] dark:text-white">
+                Shortlist talent on <em>verified</em> evidence.
               </h1>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-[#5c5c57]">
-                Upload a batch of PDF/DOCX resumes against your role rubric. Get transparent ranked
-                shortlists with verbatim quote evidence, must-have skill gates, and blind screening.
+
+              <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+                Drop a batch of PDF or DOCX resumes against any role rubric. Get instant ranked
+                shortlists backed by verbatim resume quotes, hard skill gates, and one-click blind
+                review.
               </p>
 
-              <div className="mt-7 flex flex-wrap gap-2.5">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   href="/employer/shortlist"
-                  className="inline-flex items-center gap-2 rounded-md bg-[#163a2e] px-4 py-2.5 text-[13px] font-medium text-white transition hover:bg-[#1e4d3e]"
+                  className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[13px] font-semibold"
                 >
                   Open Bulk Shortlister
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/employer/post-job"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111110] transition hover:bg-[#f2f2ee]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-3 text-[13px] font-semibold text-slate-900 shadow-xs transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-white/12 dark:bg-[#151c27] dark:text-white dark:hover:border-white/25"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Post direct job
+                  <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Post direct role
                 </Link>
               </div>
 
               <button
                 type="button"
-                onClick={() => setAudience("b2c")}
-                className="mt-4 text-xs font-medium text-[#5c5c57] underline-offset-4 transition hover:text-[#163a2e] hover:underline"
+                onClick={() => setAudience("candidates")}
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400"
               >
-                Looking for a job instead? Switch to B2C mode →
+                Looking for your next role? Explore Careers &amp; live jobs
+                <ArrowRight className="h-3 w-3" />
               </button>
 
-              <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-[#e2e1dc] pt-6">
+              <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-slate-200 pt-6 dark:border-white/10">
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
-                    Batch size
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Batch limit
                   </dt>
-                  <dd className="mt-1 font-mono text-xs font-semibold text-[#111110] tabular-nums">
-                    Up to 30 CVs
+                  <dd className="mt-1 text-sm font-bold text-slate-950 tabular-nums dark:text-white">
+                    30 CVs / run
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
-                    Bias control
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Fairness
                   </dt>
-                  <dd className="mt-1 text-xs font-semibold text-[#111110]">Blind screening</dd>
+                  <dd className="mt-1 text-sm font-bold text-slate-950 dark:text-white">
+                    Blind mode
+                  </dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                     Pricing
                   </dt>
-                  <dd className="mt-1 text-xs font-semibold text-[#163a2e]">10% below market</dd>
+                  <dd className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                    10% lower
+                  </dd>
                 </div>
               </dl>
             </div>
 
-            {/* Interactive B2B Workbench Preview */}
-            <div className="lg:col-span-7">
+            {/* Interactive Shortlist Showcase */}
+            <div className="animate-fade-up-delay-1 lg:col-span-7">
               <div className="panel overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e1dc] bg-[#f2f2ee]/60 px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-[#163a2e]" aria-hidden="true" />
-                    <span className="font-mono text-[11px] font-semibold text-[#111110]">
-                      Shortlist Preview · Senior Backend Engineer
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-5 py-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    </span>
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                      Interactive Demo · Senior Backend Engineer
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded border border-[#e2e1dc] bg-white px-2 py-0.5 font-mono text-[10px] text-[#5c5c57]">
-                    <EyeOff className="h-3 w-3 text-[#163a2e]" /> Blind mode ready
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBlindMode((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      blindMode
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border-slate-200 bg-white text-slate-600 dark:border-white/12 dark:bg-[#151c27] dark:text-slate-300"
+                    }`}
+                  >
+                    {blindMode ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    {blindMode ? "Blind mode ON" : "Blind mode OFF"}
+                  </button>
                 </div>
 
-                <div className="divide-y divide-[#e2e1dc]">
-                  {DEMO_SHORTLIST.map((row) => (
-                    <div key={row.rank} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#f2f2ee] font-mono text-[11px] font-semibold text-[#5c5c57] tabular-nums">
-                          #{row.rank}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#111110]">{row.name}</p>
-                          <p className="truncate text-xs text-[#5c5c57]">{row.skills}</p>
+                <div className="divide-y divide-slate-200/80 dark:divide-white/8">
+                  {DEMO_SHORTLIST.map((row) => {
+                    const selected = row.rank === selectedRank;
+                    return (
+                      <button
+                        key={row.rank}
+                        type="button"
+                        onClick={() => setSelectedRank(row.rank)}
+                        className={`flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition ${
+                          selected
+                            ? "bg-emerald-500/[0.06] dark:bg-emerald-500/[0.09]"
+                            : "hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <ScoreRing value={row.score} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-semibold text-slate-950 dark:text-white">
+                                {blindMode ? row.blindLabel : row.realName}
+                              </p>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  row.passed
+                                    ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                }`}
+                              >
+                                {row.gate}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                              {row.experience} · {row.matched.slice(0, 3).join(", ")}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2.5">
                         <span
-                          className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
-                            row.gate === "Passed"
-                              ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]"
-                              : "border-amber-200 bg-amber-50 text-amber-800"
+                          className={`hidden font-mono text-[11px] font-medium sm:inline ${
+                            selected ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"
                           }`}
                         >
-                          {row.gate}
+                          {selected ? "Inspecting" : "Inspect →"}
                         </span>
-                        <span className="font-mono text-sm font-semibold text-[#111110] tabular-nums">
-                          {row.score}%
-                        </span>
-                      </div>
-                    </div>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="grid gap-px border-t border-[#e2e1dc] bg-[#e2e1dc] sm:grid-cols-3">
-                  <Link
-                    href="/employer/shortlist"
-                    className="flex items-center gap-2.5 bg-white p-4 transition hover:bg-[#fafaf8]"
-                  >
-                    <FileCheck2 className="h-4 w-4 text-[#163a2e]" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#111110]">Bulk Shortlister</p>
-                      <p className="text-[11px] text-[#5c5c57]">Pilot free on 10 CVs</p>
+                {/* Live expandable evidence panel */}
+                <div className="border-t border-slate-200 bg-slate-50/70 p-5 dark:border-white/10 dark:bg-white/[0.025]">
+                  <div className="flex items-start gap-2.5">
+                    <Quote className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Verified resume excerpt ·{" "}
+                        {blindMode ? activeCandidate.blindLabel : activeCandidate.realName}
+                      </p>
+                      <p className="mt-1.5 text-[13px] leading-relaxed text-slate-800 dark:text-slate-200">
+                        {activeCandidate.evidenceQuote}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {activeCandidate.matched.map((s) => (
+                          <span
+                            key={s}
+                            className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                          >
+                            ✓ {s}
+                          </span>
+                        ))}
+                        {activeCandidate.missing.map((s) => (
+                          <span
+                            key={s}
+                            className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                          >
+                            Missing: {s}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  </Link>
-                  <Link
-                    href="/employer/applicants"
-                    className="flex items-center gap-2.5 bg-white p-4 transition hover:bg-[#fafaf8]"
-                  >
-                    <Inbox className="h-4 w-4 text-[#163a2e]" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#111110]">Applicant Inbox</p>
-                      <p className="text-[11px] text-[#5c5c57]">Scorecards &amp; stages</p>
-                    </div>
-                  </Link>
-                  <Link
-                    href="/employer"
-                    className="flex items-center gap-2.5 bg-white p-4 transition hover:bg-[#fafaf8]"
-                  >
-                    <CheckCircle2 className="h-4 w-4 text-[#163a2e]" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#111110]">Hiring Dashboard</p>
-                      <p className="text-[11px] text-[#5c5c57]">Roles, audit &amp; billing</p>
-                    </div>
-                  </Link>
+                  </div>
+                </div>
+
+                <div className="grid gap-px border-t border-slate-200 bg-slate-200/80 sm:grid-cols-3 dark:border-white/10 dark:bg-white/10">
+                  {[
+                    { href: "/employer/shortlist", icon: FileCheck2, title: "Bulk Shortlister", sub: "Pilot free on 10 CVs" },
+                    { href: "/employer/applicants", icon: Inbox, title: "Applicant Inbox", sub: "Stages & scorecards" },
+                    { href: "/employer", icon: CheckCircle2, title: "Hiring Dashboard", sub: "Roles & audit log" },
+                  ].map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="flex items-center gap-3 bg-white p-4 transition hover:bg-slate-50 dark:bg-[#0e131b] dark:hover:bg-[#151c27]"
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <item.icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-950 dark:text-white">{item.title}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.sub}</p>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
         </section>
       ) : (
-        /* B2C Job Seeker Career Desk */
-        <section className="hero-surface border-b border-[#e2e1dc]">
-          <div className="mx-auto grid max-w-7xl items-start gap-10 px-5 py-12 lg:grid-cols-12 lg:py-16">
-            <div className="lg:col-span-5 lg:pt-4">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#163a2e]">
-                Career Desk · For Job Seekers
-              </p>
-              <h1 className="mt-4 font-serif text-5xl leading-[1.03] tracking-tight text-[#111110] sm:text-6xl">
-                Honest resumes. <em>Clear</em> offers.
+        /* Careers & Job Seeker View */
+        <section className="hero-surface border-b border-slate-200/80 dark:border-white/10">
+          <div className="mx-auto grid max-w-7xl items-start gap-12 px-5 py-14 lg:grid-cols-12 lg:py-20">
+            <div className="animate-fade-up lg:col-span-5 lg:pt-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/8 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                Live Direct-Employer Job Index &amp; Career Suite
+              </div>
+              <h1 className="mt-5 font-serif text-4xl leading-[1.06] text-slate-950 sm:text-5xl lg:text-[54px] dark:text-white">
+                Honest resumes. <em>Real</em> interviews.
               </h1>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-[#5c5c57]">
-                Benchmark your PDF/DOCX resume against any job description without fabricated
-                metrics, build with 56 ATS-safe templates, and browse 400+ live roles by country
-                and language.
+              <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+                Search thousands of direct-employer openings across India and worldwide, score your
+                PDF/DOCX resume without invented metrics, and tailor every application in seconds.
               </p>
 
-              <div className="mt-7 flex flex-wrap gap-2.5">
+              <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/jobs"
-                  className="inline-flex items-center gap-2 rounded-md bg-[#163a2e] px-4 py-2.5 text-[13px] font-medium text-white transition hover:bg-[#1e4d3e]"
+                  className="btn-brand inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[13px] font-semibold"
                 >
-                  Browse 400+ jobs
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  Explore Live Jobs
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/coach"
-                  className="rounded-md border border-[#e2e1dc] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111110] transition hover:bg-[#f2f2ee]"
+                  className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-[13px] font-semibold text-slate-900 shadow-xs transition hover:-translate-y-0.5 hover:border-slate-300 dark:border-white/12 dark:bg-[#151c27] dark:text-white"
                 >
-                  Open Coach
+                  Open Career Coach
                 </Link>
               </div>
 
               <button
                 type="button"
-                onClick={() => setAudience("b2b")}
-                className="mt-4 text-xs font-medium text-[#5c5c57] underline-offset-4 transition hover:text-[#163a2e] hover:underline"
+                onClick={() => setAudience("employers")}
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400"
               >
-                Hiring for a team? Switch to B2B mode →
+                Hiring for a team? Switch to Hiring desk
+                <ArrowRight className="h-3 w-3" />
               </button>
 
-              <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-[#e2e1dc] pt-6">
+              <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-slate-200 pt-6 dark:border-white/10">
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                     Templates
                   </dt>
-                  <dd className="mt-1 text-xs font-semibold text-[#111110]">56 ATS-safe</dd>
+                  <dd className="mt-1 text-sm font-bold text-slate-950 dark:text-white">56 ATS-safe</dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                     Resources
                   </dt>
-                  <dd className="mt-1 font-mono text-xs font-semibold text-[#111110] tabular-nums">
+                  <dd className="mt-1 text-sm font-bold text-slate-950 tabular-nums dark:text-white">
                     181 curated
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
-                    Pricing
+                  <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Direct ATS
                   </dt>
-                  <dd className="mt-1 text-xs font-semibold text-[#163a2e]">10% below market</dd>
+                  <dd className="mt-1 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                    45+ boards
+                  </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="lg:col-span-7" id="checker">
+            <div className="animate-fade-up-delay-1 lg:col-span-7" id="checker">
               <AtsChecker
                 compact
-                heading="Check a PDF or DOCX resume against any role"
+                heading="Benchmark a PDF or DOCX resume against any role"
                 subheading=""
               />
             </div>
@@ -240,60 +411,70 @@ export function HomeWorkspace() {
         </section>
       )}
 
-      {/* Dual Product Index */}
+      {/* Dual Bento Platform Overview */}
       <section className="mx-auto max-w-7xl px-5 py-16">
-        <div className="grid gap-px overflow-hidden rounded-[12px] border border-[#e2e1dc] bg-[#e2e1dc] md:grid-cols-2">
-          <div className="bg-white p-8 sm:p-10">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#163a2e]">
-              For Companies &amp; HR · B2B
-            </p>
-            <h2 className="mt-3 font-serif text-3xl text-[#111110]">
-              Screen every applicant on verifiable evidence.
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="panel-interactive p-8">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              <TrendingUp className="h-3 w-3" /> For Hiring Teams &amp; Agencies
+            </span>
+            <h2 className="mt-4 font-serif text-3xl text-slate-950 dark:text-white">
+              Hire faster with auditable rubrics.
             </h2>
-            <ul className="mt-6 divide-y divide-[#e2e1dc] border-y border-[#e2e1dc] text-[13px]">
+            <ul className="mt-6 divide-y divide-slate-200/80 border-y border-slate-200/80 text-[13px] dark:divide-white/8 dark:border-white/8">
               {[
                 { href: "/employer/shortlist", title: "Bulk Resume Shortlister", meta: "Batch PDF/DOCX + Blind Mode" },
-                { href: "/employer/post-job", title: "Direct-Apply Job Posting", meta: "Keep candidates on-platform" },
-                { href: "/employer/applicants", title: "Unified Pipeline & Inbox", meta: "Stages, scorecards, CSV export" },
-                { href: "/employer", title: "Hiring Dashboard", meta: "Overview, lifecycle & onboarding" },
-                { href: "/employer/billing", title: "Regional Billing & Credits", meta: "Auto-detected currency" },
+                { href: "/employer/post-job", title: "Direct-Apply Job Posting", meta: "On-platform intake" },
+                { href: "/employer/applicants", title: "Unified Applicant Pipeline", meta: "Scorecards & CSV export" },
+                { href: "/employer", title: "Hiring Dashboard", meta: "Overview & lifecycle" },
+                { href: "/employer/billing", title: "Regional Billing", meta: "Auto-detected currency" },
               ].map((row) => (
                 <li key={row.href}>
                   <Link
                     href={row.href}
-                    className="flex items-center justify-between gap-4 py-3 transition hover:text-[#163a2e]"
+                    className="group flex items-center justify-between gap-4 py-3.5 transition"
                   >
-                    <span className="font-medium text-[#111110]">{row.title}</span>
-                    <span className="font-mono text-[11px] text-[#5c5c57]">{row.meta} →</span>
+                    <span className="font-semibold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
+                      {row.title}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 group-hover:text-emerald-600 dark:text-slate-400 dark:group-hover:text-emerald-400">
+                      {row.meta}
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </span>
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="bg-[#f2f2ee]/45 p-8 sm:p-10">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5c5c57]">
-              For Job Seekers · B2C
-            </p>
-            <h2 className="mt-3 font-serif text-3xl text-[#111110]">
-              Apply with clarity instead of guesswork.
+          <div className="panel-interactive p-8">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+              <Sparkles className="h-3 w-3" /> For Job Seekers
+            </span>
+            <h2 className="mt-4 font-serif text-3xl text-slate-950 dark:text-white">
+              Move from search to offer with clarity.
             </h2>
-            <ul className="mt-6 divide-y divide-[#e2e1dc] border-y border-[#e2e1dc] text-[13px]">
+            <ul className="mt-6 divide-y divide-slate-200/80 border-y border-slate-200/80 text-[13px] dark:divide-white/8 dark:border-white/8">
               {[
-                { href: "/jobs", title: "Country & Global Job Board", meta: "400+ live · Language filters" },
+                { href: "/jobs", title: "India & Global Job Index", meta: "Direct ATS + remote feeds" },
                 { href: "/resume", title: "Resume Studio", meta: "56 templates · DOCX & PDF" },
-                { href: "/tailor", title: "Honest Resume Tailorer", meta: "Evidence-locked bullet diffs" },
+                { href: "/tailor", title: "Honest Resume Tailorer", meta: "Evidence-locked diffs" },
                 { href: "/interview", title: "Interview Prep Studio", meta: "STAR scoring & timer" },
-                { href: "/coach", title: "Coach & Resource Library", meta: "Configurable · 181 links" },
-                { href: "/tracker", title: "Application CRM & Offers", meta: "Kanban, goals & calculator" },
+                { href: "/coach", title: "Career Coach & Library", meta: "Configurable · 181 links" },
+                { href: "/tracker", title: "Application CRM & Offers", meta: "Kanban & comparison" },
               ].map((row) => (
                 <li key={row.href}>
                   <Link
                     href={row.href}
-                    className="flex items-center justify-between gap-4 py-3 transition hover:text-[#163a2e]"
+                    className="group flex items-center justify-between gap-4 py-3.5 transition"
                   >
-                    <span className="font-medium text-[#111110]">{row.title}</span>
-                    <span className="font-mono text-[11px] text-[#5c5c57]">{row.meta} →</span>
+                    <span className="font-semibold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
+                      {row.title}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 group-hover:text-emerald-600 dark:text-slate-400 dark:group-hover:text-emerald-400">
+                      {row.meta}
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -302,43 +483,48 @@ export function HomeWorkspace() {
         </div>
       </section>
 
-      {/* Hairline Honesty Comparison Table */}
-      <section className="border-y border-[#e2e1dc] bg-white py-16">
+      {/* Evidence Standard Comparison */}
+      <section className="border-y border-slate-200 bg-white py-16 dark:border-white/10 dark:bg-[#0a0e14]">
         <div className="mx-auto max-w-5xl px-5">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5c5c57]">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
             Evidence Standard
           </p>
-          <h2 className="mt-2 font-serif text-4xl text-[#111110]">
-            Built to hold up under real recruiter scrutiny.
+          <h2 className="mt-2 font-serif text-3xl text-slate-950 sm:text-4xl dark:text-white">
+            Built to hold up in a real interview.
           </h2>
 
-          <div className="mt-8 overflow-x-auto rounded-[10px] border border-[#e2e1dc]">
-            <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#e2e1dc] bg-[#f2f2ee] font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
-                <tr>
-                  <th className="px-5 py-3">Original Resume Line</th>
-                  <th className="px-5 py-3">Fabricated Rewriter</th>
-                  <th className="px-5 py-3 text-[#163a2e]">{brand.name} Evidence-Locked</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e2e1dc]">
-                <tr>
-                  <td className="px-5 py-4 text-[#5c5c57]">
-                    &ldquo;Worked on Go APIs and PostgreSQL queries.&rdquo;
-                  </td>
-                  <td className="px-5 py-4 text-rose-700">
-                    &ldquo;Drove <strong>47% revenue growth</strong> and saved <strong>$320K</strong>.&rdquo;
-                  </td>
-                  <td className="px-5 py-4 text-[#111110]">
-                    &ldquo;Built and maintained Go APIs and PostgreSQL queries.{" "}
-                    <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] text-amber-800">
-                      [ADD METRIC]
-                    </span>
-                    &rdquo;
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="panel mt-8 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13px]">
+                <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3.5">Original Resume Line</th>
+                    <th className="px-5 py-3.5">Typical Rewriter</th>
+                    <th className="px-5 py-3.5 text-emerald-700 dark:text-emerald-400">
+                      {brand.name} Evidence-Locked
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-white/8">
+                  <tr>
+                    <td className="px-5 py-4 text-slate-600 dark:text-slate-400">
+                      &ldquo;Worked on Go APIs and PostgreSQL queries.&rdquo;
+                    </td>
+                    <td className="px-5 py-4 text-rose-600 dark:text-rose-400">
+                      &ldquo;Drove <strong>47% revenue growth</strong> and saved{" "}
+                      <strong>$320K</strong>.&rdquo;
+                    </td>
+                    <td className="px-5 py-4 text-slate-900 dark:text-slate-100">
+                      &ldquo;Built and maintained Go APIs and PostgreSQL queries.{" "}
+                      <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                        [ADD METRIC]
+                      </span>
+                      &rdquo;
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -346,30 +532,30 @@ export function HomeWorkspace() {
       <PricingSection />
 
       {/* Role Directory */}
-      <section className="mx-auto max-w-7xl px-5 py-8">
-        <div className="border-t border-[#e2e1dc] pt-10">
+      <section className="mx-auto max-w-7xl px-5 py-10">
+        <div className="border-t border-slate-200 pt-10 dark:border-white/10">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-serif text-3xl text-[#111110]">
-              {audience === "b2b" ? "Hiring rubrics by role" : "ATS guides by role"}
+            <h2 className="font-serif text-3xl text-slate-950 dark:text-white">
+              {audience === "employers" ? "Hiring rubrics by role" : "ATS guides by role"}
             </h2>
-            <p className="text-xs text-[#5c5c57]">
-              {audience === "b2b"
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {audience === "employers"
                 ? "Must-have criteria & recruiter shortlisting guides"
-                : "Curated skill checklists & PDF/DOCX checkers"}
+                : "Skill checklists & PDF/DOCX analyzers"}
             </p>
           </div>
-          <div className="mt-6 grid gap-px overflow-hidden rounded-[10px] border border-[#e2e1dc] bg-[#e2e1dc] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {ROLE_SEO_GUIDES.map((role) => (
               <Link
                 key={role.slug}
-                href={audience === "b2b" ? `/resume-screening/${role.slug}` : `/ats-checker/${role.slug}`}
-                className="bg-white p-5 transition hover:bg-[#fafaf8]"
+                href={audience === "employers" ? `/resume-screening/${role.slug}` : `/ats-checker/${role.slug}`}
+                className="panel-interactive group p-5"
               >
-                <div className="flex items-center justify-between text-sm font-semibold text-[#111110]">
+                <div className="flex items-center justify-between text-sm font-semibold text-slate-950 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
                   <span>{role.title}</span>
-                  <span className="font-mono text-xs text-[#5c5c57]">→</span>
+                  <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-emerald-500" />
                 </div>
-                <p className="mt-1.5 text-xs text-[#5c5c57]">
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                   {role.coreSkills.slice(0, 4).join(" · ")}
                 </p>
               </Link>

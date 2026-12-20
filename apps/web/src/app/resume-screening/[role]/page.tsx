@@ -109,7 +109,7 @@ export default async function RoleScreeningPage({
           Back to employers overview
         </Link>
         <p className="mt-4 font-mono text-[11px] font-medium uppercase tracking-wider text-[#163a2e]">
-          B2B Recruiting Playbook · {guide.title}
+          Hiring Playbook · {guide.title}
         </p>
         <h1 className="mt-2 max-w-3xl font-serif text-4xl leading-tight text-[#111110] sm:text-5xl">
           Screen {guide.title} resumes with verifiable evidence.

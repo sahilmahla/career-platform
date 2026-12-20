@@ -5,6 +5,7 @@ import { DirectApplyForm } from "@/components/DirectApplyForm";
 import { ReportJobButton } from "@/components/ReportJobButton";
 import { brand } from "@/config/brand";
 import { isDatabaseConfigured, query } from "@/lib/db";
+import { fetchAtsJobDetail } from "@/modules/jobs/sources/ats-boards";
 import { fetchFromEnabledSources } from "@/modules/jobs/sync";
 
 interface JobDetail {
@@ -83,12 +84,26 @@ async function findJob(idOrSlug: string): Promise<JobDetail | null> {
   const cache = globalThis.__cpLiveJobsCache;
   let live = cache?.jobs;
   if (!live) {
-    const fetched = await fetchFromEnabledSources(25);
+    const fetched = await fetchFromEnabledSources(10_000);
     live = fetched.jobs;
-    globalThis.__cpLiveJobsCache = { jobs: live, expiresAt: Date.now() + 5 * 60 * 1000 };
+    globalThis.__cpLiveJobsCache = {
+      jobs: live,
+      sources: fetched.sources,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    };
   }
   const match = live.find((j) => j.dedupHash.slice(0, 16) === idOrSlug || j.sourceJobId === idOrSlug);
   if (!match) return null;
+
+  let descriptionText = match.descriptionText;
+  if (match.detailRef) {
+    try {
+      const hydrated = await fetchAtsJobDetail(match.detailRef);
+      if (hydrated && hydrated.length > 60) descriptionText = hydrated;
+    } catch {
+      // fall back to summary description
+    }
+  }
 
   return {
     id: match.dedupHash.slice(0, 16),
@@ -106,7 +121,7 @@ async function findJob(idOrSlug: string): Promise<JobDetail | null> {
     salaryCurrency: match.salaryCurrency,
     mustHaveSkills: [],
     extractedSkills: match.extractedSkills,
-    descriptionText: match.descriptionText,
+    descriptionText,
     postedAt: match.postedAt ? match.postedAt.toISOString() : null,
   };
 }
@@ -266,9 +281,32 @@ export default async function JobDetailPage({
           <div className="panel sticky top-20 p-6">
             {job.applyMode === "direct" ? (
               <DirectApplyForm jobId={job.id} jobTitle={job.title} />
+            ) : ["greenhouse", "lever", "ashby", "smartrecruiters"].includes(job.source) ? (
+              <div className="space-y-4">
+                <h2 className="font-serif text-xl text-[#111110]">Direct employer posting</h2>
+                <p className="text-xs leading-relaxed text-[#5c5c57]">
+                  Pulled straight from <strong className="text-[#111110]">{job.companyName}</strong>&apos;s
+                  public careers system — zero recruiter middlemen or redirect boards.
+                </p>
+                <a
+                  href={job.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-brand inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
+                >
+                  Apply directly at {job.companyName}
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+                <Link
+                  href="/for-employers"
+                  className="block rounded-xl border border-[#e2e1dc] bg-[#fafaf8] p-3 text-center text-xs font-medium text-[#5c5c57] hover:text-[#111110]"
+                >
+                  Hiring for your company? Post roles directly →
+                </Link>
+              </div>
             ) : (
               <div className="space-y-4">
-                <h2 className="font-serif text-xl text-[#111110]">External partner role</h2>
+                <h2 className="font-serif text-xl text-[#111110]">Partner board role</h2>
                 <p className="text-xs leading-relaxed text-[#5c5c57]">
                   Syndicated from <strong className="text-[#111110]">{job.sourceAttribution ?? job.source}</strong>{" "}
                   with required source attribution. Review details and run prep tools here first —
