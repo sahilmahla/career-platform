@@ -29,7 +29,7 @@ export function Footer() {
               <li><Link href="/resume" className="hover:text-[#163a2e]">Resume Studio</Link></li>
               <li><Link href="/tailor" className="hover:text-[#163a2e]">Honest Tailorer</Link></li>
               <li><Link href="/interview" className="hover:text-[#163a2e]">Interview Prep</Link></li>
-              <li><Link href="/roadmap" className="hover:text-[#163a2e]">Roadmaps</Link></li>
+              <li><Link href="/skillmap" className="hover:text-[#163a2e]">SkillMap</Link></li>
               <li><Link href="/tracker" className="hover:text-[#163a2e]">App Tracker</Link></li>
             </ul>
           </div>

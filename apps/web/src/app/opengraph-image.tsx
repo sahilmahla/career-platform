@@ -56,7 +56,7 @@ export default function OpenGraphImage() {
             Evidence-First Job Fit &amp; Honest ATS Tailoring
           </div>
           <div style={{ fontSize: "28px", color: "#cbd5e1", lineHeight: 1.35 }}>
-            Upload PDF or DOCX resumes · Transparent scores · Zero invented metrics · Interview prep &amp; roadmaps
+            Upload PDF or DOCX resumes · Transparent scores · Zero invented metrics · Interview prep &amp; SkillMap
           </div>
         </div>
 

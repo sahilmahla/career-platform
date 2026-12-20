@@ -14,6 +14,15 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/roadmap",
+        destination: "/skillmap",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

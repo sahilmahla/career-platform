@@ -337,7 +337,7 @@ export function RoadmapBuilder() {
       )}
 
       {/* Role track selector grid */}
-      <section aria-label="Role roadmaps" className="min-w-0">
+      <section aria-label="Role SkillMaps" className="min-w-0">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#5c5c57]">
             Choose a career track ({ROLE_ROADMAPS.length} complete blueprints)
@@ -413,7 +413,7 @@ export function RoadmapBuilder() {
               <span>~{stats.totalHours}h total</span>
             </div>
             <h2 className="mt-1.5 font-serif text-3xl leading-tight text-[#111110]">
-              {activeRoadmap.title} Roadmap
+              {activeRoadmap.title} SkillMap
             </h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#5c5c57]">
               {activeRoadmap.overview}
