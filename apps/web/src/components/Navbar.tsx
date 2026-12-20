@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { ThemeToggle } from "@/components/ThemeProvider";
 import { brand } from "@/config/brand";
 import { formatPlanLabel } from "@/modules/billing/entitlements";
 
@@ -91,6 +92,7 @@ export function Navbar() {
           >
             ⌘K
           </button>
+          <ThemeToggle />
 
           {user ? (
             <div className="flex items-center gap-1.5">
@@ -180,7 +182,8 @@ export function Navbar() {
             >
               Pricing
             </Link>
-            <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[#e2e1dc] pt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e1dc] pt-3">
+              <ThemeToggle />
               {user ? (
                 <Link
                   href="/settings"

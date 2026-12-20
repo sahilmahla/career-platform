@@ -24,13 +24,13 @@ type RegionPricing struct {
 }
 
 var defaultRegions = []RegionPricing{
-	{RegionCode: "US", Label: "United States", Currency: "USD", Symbol: "$", B2CSprint7d: 900, B2CProMonthly: 1900, B2CPass90d: 3900, B2CTeardown: 5900, B2BDirectJobPost: 9900, B2BFeaturedBoost: 4900, B2BHRGrowthMonthly: 24900, B2BAgencyScaleMonthly: 59900},
-	{RegionCode: "UK", Label: "United Kingdom", Currency: "GBP", Symbol: "£", B2CSprint7d: 700, B2CProMonthly: 1500, B2CPass90d: 2900, B2CTeardown: 4900, B2BDirectJobPost: 7900, B2BFeaturedBoost: 3900, B2BHRGrowthMonthly: 19900, B2BAgencyScaleMonthly: 47900},
-	{RegionCode: "EU", Label: "European Union", Currency: "EUR", Symbol: "€", B2CSprint7d: 800, B2CProMonthly: 1700, B2CPass90d: 3500, B2CTeardown: 5500, B2BDirectJobPost: 8900, B2BFeaturedBoost: 4500, B2BHRGrowthMonthly: 22900, B2BAgencyScaleMonthly: 54900},
-	{RegionCode: "CA", Label: "Canada", Currency: "CAD", Symbol: "C$", B2CSprint7d: 1200, B2CProMonthly: 2500, B2CPass90d: 5200, B2CTeardown: 7900, B2BDirectJobPost: 12900, B2BFeaturedBoost: 6500, B2BHRGrowthMonthly: 32900, B2BAgencyScaleMonthly: 79900},
-	{RegionCode: "AU", Label: "Australia", Currency: "AUD", Symbol: "A$", B2CSprint7d: 1400, B2CProMonthly: 2900, B2CPass90d: 5900, B2CTeardown: 8900, B2BDirectJobPost: 14900, B2BFeaturedBoost: 7500, B2BHRGrowthMonthly: 36900, B2BAgencyScaleMonthly: 89900},
-	{RegionCode: "IN", Label: "India (PPP)", Currency: "INR", Symbol: "₹", B2CSprint7d: 19900, B2CProMonthly: 49900, B2CPass90d: 99900, B2CTeardown: 149900, B2BDirectJobPost: 249900, B2BFeaturedBoost: 99900, B2BHRGrowthMonthly: 699900, B2BAgencyScaleMonthly: 1799900},
-	{RegionCode: "ROW", Label: "Rest of World", Currency: "USD", Symbol: "$", B2CSprint7d: 700, B2CProMonthly: 1400, B2CPass90d: 2900, B2CTeardown: 4900, B2BDirectJobPost: 6900, B2BFeaturedBoost: 3500, B2BHRGrowthMonthly: 17900, B2BAgencyScaleMonthly: 44900},
+	{RegionCode: "US", Label: "United States", Currency: "USD", Symbol: "$", B2CSprint7d: 1100, B2CProMonthly: 2600, B2CPass90d: 6900, B2CTeardown: 6900, B2BDirectJobPost: 26900, B2BFeaturedBoost: 8900, B2BHRGrowthMonthly: 16900, B2BAgencyScaleMonthly: 29500},
+	{RegionCode: "UK", Label: "United Kingdom", Currency: "GBP", Symbol: "£", B2CSprint7d: 900, B2CProMonthly: 2100, B2CPass90d: 5500, B2CTeardown: 5500, B2BDirectJobPost: 21500, B2BFeaturedBoost: 6900, B2BHRGrowthMonthly: 13500, B2BAgencyScaleMonthly: 23500},
+	{RegionCode: "EU", Label: "European Union", Currency: "EUR", Symbol: "€", B2CSprint7d: 1000, B2CProMonthly: 2400, B2CPass90d: 6300, B2CTeardown: 6300, B2BDirectJobPost: 24900, B2BFeaturedBoost: 7900, B2BHRGrowthMonthly: 15500, B2BAgencyScaleMonthly: 26900},
+	{RegionCode: "CA", Label: "Canada", Currency: "CAD", Symbol: "C$", B2CSprint7d: 1500, B2CProMonthly: 3500, B2CPass90d: 9400, B2CTeardown: 9400, B2BDirectJobPost: 36500, B2BFeaturedBoost: 11900, B2BHRGrowthMonthly: 22900, B2BAgencyScaleMonthly: 39900},
+	{RegionCode: "AU", Label: "Australia", Currency: "AUD", Symbol: "A$", B2CSprint7d: 1700, B2CProMonthly: 3900, B2CPass90d: 10500, B2CTeardown: 10500, B2BDirectJobPost: 40900, B2BFeaturedBoost: 13500, B2BHRGrowthMonthly: 25900, B2BAgencyScaleMonthly: 44900},
+	{RegionCode: "IN", Label: "India (PPP)", Currency: "INR", Symbol: "₹", B2CSprint7d: 29900, B2CProMonthly: 69900, B2CPass90d: 179900, B2CTeardown: 199900, B2BDirectJobPost: 499900, B2BFeaturedBoost: 179900, B2BHRGrowthMonthly: 449900, B2BAgencyScaleMonthly: 799900},
+	{RegionCode: "ROW", Label: "Rest of World", Currency: "USD", Symbol: "$", B2CSprint7d: 800, B2CProMonthly: 1900, B2CPass90d: 4900, B2CTeardown: 4900, B2BDirectJobPost: 19900, B2BFeaturedBoost: 6500, B2BHRGrowthMonthly: 12900, B2BAgencyScaleMonthly: 21900},
 }
 
 var euCountries = map[string]bool{

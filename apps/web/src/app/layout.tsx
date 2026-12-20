@@ -5,6 +5,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { RegionProvider } from "@/components/RegionProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { brand } from "@/config/brand";
 import "./globals.css";
 
@@ -64,6 +65,8 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+const THEME_BOOT_SCRIPT = `(function(){try{var k=localStorage.getItem('cp_theme');var d=k==='dark'||(k!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -72,8 +75,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${instrumentSerif.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="flex min-h-screen flex-col bg-[#fafaf8] font-sans text-[#111110] antialiased">
         <a
           href="#main-content"
@@ -81,14 +88,16 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <RegionProvider>
-          <AuthProvider>
-            <Navbar />
-            <div id="main-content" className="flex-1">{children}</div>
-            <Footer />
-            <CommandPalette />
-          </AuthProvider>
-        </RegionProvider>
+        <ThemeProvider>
+          <RegionProvider>
+            <AuthProvider>
+              <Navbar />
+              <div id="main-content" className="flex-1">{children}</div>
+              <Footer />
+              <CommandPalette />
+            </AuthProvider>
+          </RegionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

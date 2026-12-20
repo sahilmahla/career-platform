@@ -4,6 +4,7 @@ import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { ThemeSegment } from "@/components/ThemeProvider";
 import {
   formatPlanLabel,
   getLocalUsage,
@@ -339,6 +340,15 @@ export function AccountPanel() {
           </button>
         </form>
       )}
+
+      {/* Appearance */}
+      <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <p className="text-[13px] font-semibold text-[#111110]">Appearance</p>
+          <p className="text-xs text-[#5c5c57]">Switch between Day mode, Night mode, or follow your OS.</p>
+        </div>
+        <ThemeSegment />
+      </div>
 
       {/* GDPR Portability */}
       <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">

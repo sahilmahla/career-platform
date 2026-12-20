@@ -61,7 +61,7 @@ export default function HomePage() {
       />
 
       {/* Editorial Asymmetric Masthead + Real Working Tool Above the Fold */}
-      <section className="border-b border-[#e2e1dc] bg-[#fafaf8]">
+      <section className="hero-surface border-b border-[#e2e1dc]">
         <div className="mx-auto grid max-w-7xl items-start gap-10 px-5 py-12 lg:grid-cols-12 lg:py-16">
           <div className="lg:col-span-5 lg:pt-4">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#163a2e]">
