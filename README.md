@@ -56,6 +56,7 @@ bash scripts/verify-all.sh
 
 ## Documentation
 
+- **[v0.1 Deployment Guide](docs/DEPLOY-V01.md)** — 2-minute Vercel demo + full single-VPS Docker Compose & Caddy setup
 - **[Pricing Benchmark](docs/PRICING-BENCHMARK.md)** — competitor comparison anchoring B2C and B2B pricing ~10% below leading alternatives
 - **[20-Iteration Audit Log](docs/ITERATION-LOG.md)** — concrete gaps found & shipped across iterations 1–20
 - **[Software Architecture Document (SAD)](docs/SAD.md)** — master blueprint
