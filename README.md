@@ -1,56 +1,64 @@
-# career-platform (Working Name)
+# ProofFit — Career & Hiring Platform (Working Name)
 
-Evidence-first AI job search, explainable ATS analyzer, and honest resume-tailoring platform.
-*(Working name kept in a single brand config module so renaming once a domain is picked takes minutes.)*
+Evidence-first two-sided career platform combining B2C candidate tools (ATS audit, 56-template Resume Studio, honest tailorer, job board, interview prep, roadmaps, CRM tracker) with B2B employer workflows (direct-apply job postings, bulk PDF/DOCX shortlisting, blind review, scorecards, and applicant inbox).
 
-## Stage
+*(Working name lives in [apps/web/src/config/brand.ts](apps/web/src/config/brand.ts) for instant renaming once a domain is chosen.)*
 
-**Core MVP built and tested** (portable modular monolith — runs locally with zero external keys, connects cleanly to any PostgreSQL host via `DATABASE_URL`).
+## Architecture
+
+100% vendor-portable, zero Supabase dependency, zero local LLMs, zero paid fallback:
+- **`apps/web`** — Next.js 16 (App Router, standalone build), React, TypeScript, Tailwind CSS (Editorial Utility design system, security headers in `next.config.ts`).
+- **`services/api`** — Go modular monolith (`chi`, `pgx/v5`, `slog`) with `--mode=api | worker | migrate`, Argon2id sessions, RBAC, `FOR UPDATE SKIP LOCKED` queue, `parse_score_cv` & `expire_jobs` workers, `openapi.yaml` v0.3.0.
+- **`database/migrations`** — Plain PostgreSQL 17 (`0001_schema.sql`, `0002_seed_reference.sql`).
 
 ## Quick start (local)
 
 ```bash
+# Web frontend (works locally with zero env vars)
 cd apps/web
 npm install
 npm run dev
 # Open http://127.0.0.1:3000
+
+# Go API (stateless or connected to PostgreSQL 17)
+go -C services/api run ./cmd/api --mode=api
 ```
 
-Routes:
-- `/` — Free ATS match checker (no signup)
-- `/jobs` — Compliant remote & public job board (Remotive, Arbeitnow, optional USAJOBS)
-- `/resume` — Upload PDF/DOCX/TXT, edit, switch templates, export ATS-safe PDF
-- `/tailor` — Evidence-locked side-by-side bullet diff & honest gap checklist
-- `/tracker` — Application tracker with CSV export (local or PostgreSQL-synced)
-- `/settings` — Portable accounts & one-click account/data deletion
+Press **`Cmd+K` / `Ctrl+K`** anywhere in the app to jump across routes.
 
-Optional PostgreSQL setup:
+## Key routes
+
+**Candidate (B2C)**
+- `/` — Free 5-pillar ATS audit (General Audit & Match-to-JD modes, Claim-vs-Proof, Parse Simulator)
+- `/jobs` & `/jobs/[id]` — Direct-apply + attributed partner feeds, auto-hiding category pills, freshness/quality scores, report flagging
+- `/resume` — Browser-first Resume Studio (**56 ATS-safe templates**, multi-page Letter/A4 guides, client-side `.docx` & vector PDF export)
+- `/tailor` — Interactive evidence-locked bullet diff with inline edits & 1-click **Send to Resume Studio**
+- `/interview` — Mock Q&A deck, countdown timer, local Web Speech dictation, **STAR Story Bank**, questions-to-ask
+- `/roadmap` — 6 curated tracks, hours/week pacing estimator, study notes, filters, JSON export
+- `/tracker` — Dual **Kanban Board / Table** CRM with follow-up alerts, funnel stats, CSV/JSON export & import
+- `/ats-checker/[role]` — 14 role-specific static SEO guides with JSON-LD
+
+**Employer / HR (B2B) & Ops**
+- `/for-employers` & `/resume-screening/[role]` — Employer overview + 14 B2B recruiter rubric SEO guides
+- `/employer/shortlist` — Bulk PDF/DOCX screening, blind mode, `j`/`k`/`Enter` keyboard nav, Evidence Drawer, print report, CSV export
+- `/employer/post-job` — Direct-apply posting form with knockout screening questions & live card preview
+- `/employer/applicants` — Unified Applicant Inbox with stage counters, filtering, email drafts & CSV export
+- `/employer/billing` & `/pricing` — Regional pricing across US, UK, EU, CA, AU, IN, and ROW
+- `/companies/[slug]` — Public company profile route
+- `/admin` — Guarded ops console (`DATABASE_URL` + `ADMIN_EMAILS`)
+
+## Verification
 
 ```bash
-sudo docker compose up -d
-DATABASE_URL=postgres://app:changeme-local-only@127.0.0.1:5432/career_platform npm --prefix apps/web run db:migrate
-```
-
-Verification:
-
-```bash
+go -C services/api vet ./... && go -C services/api test -race ./... && go -C services/api build ./...
 cd apps/web && npm run check
 ```
 
 ## Documentation
 
-- **[Software Architecture Document (SAD)](docs/SAD.md)** — **master blueprint** (B2C + B2B, Go backend verdict vs Supabase, async queue, region-wise pricing, Editorial Utility UI/UX design system, security, SEO, scaling, costs)
-- **[Master Execution Plan (TASKS.md)](TASKS.md)** — phased, acceptance-criteria-driven build plan
-- [B2B Strategy](docs/B2B-STRATEGY.md) — unit economics & employer acquisition
-- [Business & Product Analysis](docs/BUSINESS-ANALYSIS.md) — market, competitors, legal job APIs, and revenue math
-- [Current Status](docs/CURRENT-STATUS.md) — live snapshot & next steps
-- [Architecture](docs/ARCHITECTURE.md) — current prototype layout (superseded by `docs/SAD.md` for target architecture)
-- [Database Schema](docs/DATABASE-SCHEMA.md) — PostgreSQL baseline schema
-- [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md) · [Resource Register](docs/RESOURCE-REGISTER.md)
-- [Security](docs/SECURITY.md) · [Runbook](docs/RUNBOOK.md) · [Incidents](docs/INCIDENTS.md)
-
-## Workflow
-
-- **Tasks & issues:** GitHub Issues and Milestones once the repo is pushed.
-- **Branches:** One branch or Git worktree per independent task.
-- **Operating rules:** See `AGENTS.md` and `~/Developer/engineering-playbook/`.
+- **[10-Iteration Audit Log](docs/ITERATION-LOG.md)** — concrete gaps found & shipped across iterations 1–10
+- **[Software Architecture Document (SAD)](docs/SAD.md)** — master blueprint
+- **[Master Execution Plan (TASKS.md)](TASKS.md)** — tracked checklist across Phases 0–9 & F1–F5
+- [Current Status](docs/CURRENT-STATUS.md) · [Runbook](docs/RUNBOOK.md) · [B2B Strategy](docs/B2B-STRATEGY.md)
+- [Business Analysis](docs/BUSINESS-ANALYSIS.md) · [Database Schema](docs/DATABASE-SCHEMA.md) · [Security](docs/SECURITY.md)
+- [OpenAPI v0.3.0](services/api/openapi.yaml)

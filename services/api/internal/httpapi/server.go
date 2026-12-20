@@ -51,6 +51,8 @@ func NewServer(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) http.
 	r.Route("/v1", func(v1 chi.Router) {
 		// Public read/stateless routes
 		v1.Get("/pricing", s.handlePricing)
+		v1.Get("/jobs", s.handleListPublicJobs)
+		v1.Post("/jobs/{id}/report", s.handleReportPublicJob)
 		v1.Post("/ats/analyze", s.handleAtsAnalyze)
 		v1.Post("/ats/audit", s.handleAtsAudit)
 		v1.Post("/employer/shortlist", s.handleShortlistBatch)

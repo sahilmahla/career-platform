@@ -107,15 +107,23 @@ export function EmployerShortlister() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShortlistResponse | null>(null);
   const [verdictFilter, setVerdictFilter] = useState<"all" | ShortlistVerdict>("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [inboxNotice, setInboxNotice] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [drawerCandidateId, setDrawerCandidateId] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const visible = (result?.candidates ?? []).filter((c) =>
-    verdictFilter === "all" ? true : c.verdict === verdictFilter,
-  );
+  const visible = (result?.candidates ?? [])
+    .filter((c) => (verdictFilter === "all" ? true : c.verdict === verdictFilter))
+    .filter((c) => {
+      const q = searchTerm.toLowerCase().trim();
+      if (!q) return true;
+      return `${blindMode ? "" : c.fullName} ${c.matchedSkills.join(" ")} ${c.missingMustHaves.join(" ")} ${c.reason}`
+        .toLowerCase()
+        .includes(q);
+    });
   const drawerCandidate = visible.find((c) => c.id === drawerCandidateId) ?? null;
 
   // Keyboard navigation (j/k move row, Enter opens evidence drawer, Escape closes)
@@ -256,6 +264,36 @@ export function EmployerShortlister() {
     a.download = `shortlist-${result.roleTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function saveBatchToInbox() {
+    if (!result) return;
+    try {
+      const raw = localStorage.getItem("cp_employer_inbox");
+      const existing = raw ? (JSON.parse(raw) as Array<Record<string, unknown>>) : [];
+      const seen = new Set(existing.map((e) => String(e.id)));
+      const additions = result.candidates
+        .filter((c) => !seen.has(c.id))
+        .map((c) => ({
+          id: c.id,
+          roleTitle: result.roleTitle,
+          fullName: c.fullName,
+          email: c.email ?? "",
+          matchScore: c.matchScore,
+          verdict: c.verdict,
+          stage: c.stage,
+          matchedSkills: c.matchedSkills,
+          missingMustHaves: c.missingMustHaves,
+          rating: ratings[c.id] ?? 0,
+          notes: notes[c.id] ?? "",
+          source: "hr_bulk_upload",
+          savedAt: new Date().toISOString(),
+        }));
+      localStorage.setItem("cp_employer_inbox", JSON.stringify([...additions, ...existing]));
+      setInboxNotice(`Saved ${additions.length} candidate(s) to Applicant Inbox.`);
+    } catch {
+      setInboxNotice("Could not save to browser inbox.");
+    }
   }
 
   return (
@@ -423,7 +461,13 @@ export function EmployerShortlister() {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search skill or name..."
+                className="w-40 rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs outline-none focus:border-[#163a2e]"
+              />
               <button
                 type="button"
                 onClick={() => setBlindMode((v) => !v)}
@@ -434,7 +478,21 @@ export function EmployerShortlister() {
                 }`}
               >
                 <EyeOff className="h-3.5 w-3.5" />
-                Blind screen {blindMode ? "ON" : "OFF"}
+                Blind {blindMode ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                onClick={saveBatchToInbox}
+                className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+              >
+                Save to Inbox
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+              >
+                Print Report
               </button>
               <button
                 type="button"
@@ -442,10 +500,14 @@ export function EmployerShortlister() {
                 className="inline-flex items-center gap-1.5 rounded-md bg-[#163a2e] px-3 py-1 text-xs font-medium text-white hover:bg-[#1e4d3e]"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export CSV
+                CSV
               </button>
             </div>
           </div>
+
+          {inboxNotice && (
+            <p className="text-xs font-medium text-[#163a2e] print:hidden">{inboxNotice}</p>
+          )}
 
           {/* High-Density Data Table */}
           <div className="overflow-x-auto rounded-[10px] border border-[#e2e1dc] bg-white">
@@ -632,6 +694,23 @@ export function EmployerShortlister() {
                   className="mt-1.5 w-full rounded-md border border-[#e2e1dc] p-2.5 text-xs outline-none focus:border-[#163a2e]"
                 />
               </label>
+
+              {!blindMode && drawerCandidate.email && (
+                <div className="flex flex-wrap gap-2 border-t border-[#e2e1dc] pt-4">
+                  <a
+                    href={`mailto:${drawerCandidate.email}?subject=${encodeURIComponent(`Interview invitation — ${result?.roleTitle ?? "Role"}`)}&body=${encodeURIComponent(`Hi ${drawerCandidate.fullName},\n\nThank you for applying for ${result?.roleTitle ?? "this role"}. We reviewed your background and would love to schedule a brief introductory conversation.\n\nPlease reply with two or three times that work well this week.\n\nBest,`)}`}
+                    className="rounded-md bg-[#163a2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1e4d3e]"
+                  >
+                    Draft Interview Invite
+                  </a>
+                  <a
+                    href={`mailto:${drawerCandidate.email}?subject=${encodeURIComponent(`Update on your application — ${result?.roleTitle ?? "Role"}`)}&body=${encodeURIComponent(`Hi ${drawerCandidate.fullName},\n\nThank you for your time and interest in ${result?.roleTitle ?? "this role"}. After reviewing applications carefully, we are moving forward with other candidates whose experience more closely aligns with our current requirements.\n\nWe wish you the best in your search.\n\nBest,`)}`}
+                    className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#5c5c57] hover:text-[#111110]"
+                  >
+                    Draft Polite Update
+                  </a>
+                </div>
+              )}
             </div>
           </aside>
         </div>

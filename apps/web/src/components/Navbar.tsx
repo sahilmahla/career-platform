@@ -72,6 +72,14 @@ export function Navbar() {
         </div>
 
         <div className="hidden items-center gap-2.5 lg:flex">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}
+            className="rounded-md border border-[#e2e1dc] bg-white px-2 py-1 font-mono text-[10px] text-[#5c5c57] hover:border-[#cfcec6] hover:text-[#111110]"
+            title="Quick jump (Ctrl+K / Cmd+K)"
+          >
+            ⌘K
+          </button>
           <RegionSwitcher compact />
           <Link
             href="/settings"
