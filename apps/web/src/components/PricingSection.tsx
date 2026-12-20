@@ -4,7 +4,7 @@ import { Check, Minus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { RegionSwitcher, useRegion } from "@/components/RegionProvider";
+import { RegionBadge, useRegion } from "@/components/RegionProvider";
 import type { UserPlan } from "@/modules/billing/entitlements";
 
 const COMPARISON_ROWS: Array<{ feature: string; free: string | boolean; paid: string | boolean }> = [
@@ -180,7 +180,7 @@ export function PricingSection({ defaultAudience = "b2b" }: { defaultAudience?: 
               Job Seekers
             </button>
           </div>
-          <RegionSwitcher />
+          <RegionBadge />
         </div>
       </div>
 
