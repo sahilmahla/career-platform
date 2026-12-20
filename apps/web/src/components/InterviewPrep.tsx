@@ -449,16 +449,29 @@ export function InterviewPrep() {
                 {activeFeedback && (
                   <div className="space-y-4 rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-[#111110]">
-                        Answer Readiness: <span className="font-mono text-[#163a2e] tabular-nums">{activeFeedback.score}/100</span>
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-[#111110]">
+                        <span>
+                          Answer Readiness: <span className="font-mono text-[#163a2e] tabular-nums">{activeFeedback.score}/100</span>
+                        </span>
+                        {activeFeedback.label && (
+                          <span className={`rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                            activeFeedback.score >= 75
+                              ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]"
+                              : activeFeedback.score >= 45
+                                ? "border-amber-600/30 bg-amber-50 text-amber-900"
+                                : "border-rose-200 bg-rose-50 text-rose-800"
+                          }`}>
+                            {activeFeedback.label}
+                          </span>
+                        )}
+                      </div>
                       <span className="font-mono text-[11px] text-[#5c5c57] tabular-nums">{activeFeedback.wordCount} words</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {(["situation", "task", "action", "result"] as const).map((beat) => {
                         const ok = activeFeedback.starCoverage[beat];
                         return (
-                          <div key={beat} className={`rounded border px-3 py-1.5 text-center font-mono text-[11px] font-medium uppercase ${ok ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]" : "border-[#e2e1dc] bg-white text-[#8c8c85]"}`}>
+                          <div key={beat} className={`select-none rounded border px-3 py-1.5 text-center font-mono text-[11px] font-medium uppercase ${ok ? "border-[#163a2e]/25 bg-[#eef3f0] text-[#163a2e]" : "border-[#e2e1dc] bg-white text-[#8c8c85]"}`}>
                             {ok ? "✓ " : "○ "}{beat}
                           </div>
                         );

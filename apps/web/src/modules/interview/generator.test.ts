@@ -26,3 +26,18 @@ test("evaluateInterviewAnswer rewards STAR structure and real metrics", () => {
   assert.equal(strongResult.starCoverage.action, true);
   assert.equal(strongResult.starCoverage.result, true);
 });
+
+test("extractJobKeywords rejects contractions like we'll/you're and gibberish answers score 0", () => {
+  const jd =
+    "You'll love our team. We'll help you grow and you'll ship features. Don't worry, we're remote! Requirements: Go, PostgreSQL, Docker, and SQL.";
+  const questions = generateInterviewQuestions("Backend Engineer", jd, "");
+  for (const q of questions) {
+    assert.equal(/\b(ll|re|ve|don)\b/i.test(q.focus), false, `garbage focus leaked: ${q.focus}`);
+    assert.equal(q.prompt.includes("using ll"), false, `garbage prompt leaked: ${q.prompt}`);
+  }
+
+  const gibberish = evaluateInterviewAnswer("hey buiwdjhsjkad", "Go");
+  assert.equal(gibberish.score, 0);
+  assert.equal(gibberish.label, "Needs a real answer");
+  assert.equal(gibberish.improvements.some((m) => m.includes("*your*")), false);
+});
