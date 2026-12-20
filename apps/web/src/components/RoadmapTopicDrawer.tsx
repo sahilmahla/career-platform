@@ -3,14 +3,11 @@
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
+  Check,
   CheckCircle2,
-  Clock,
+  Circle,
   ExternalLink,
-  Link2,
-  MessageSquare,
   Plus,
-  Wrench,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -46,8 +43,8 @@ export const STATUS_META: Record<
     bar: "bg-[#5f8273]",
   },
   mastered: {
-    label: "Mastered",
-    short: "Mastered",
+    label: "Done",
+    short: "Done",
     pill: "border-[#163a2e] bg-[#163a2e] text-white",
     bar: "bg-[#163a2e]",
   },
@@ -65,7 +62,7 @@ export const PRIORITY_META = {
   optional: "border-[#e2e1dc] bg-white text-[#5c5c57]",
 } as const;
 
-const RESOURCE_TYPE_LABEL: Record<RoadmapResource["type"], string> = {
+const RESOURCE_LABEL: Record<RoadmapResource["type"], string> = {
   docs: "Docs",
   course: "Course",
   book: "Book",
@@ -118,101 +115,93 @@ export function RoadmapTopicDrawer({
   const subDoneCount = topic.subtopics.filter((s) => progress.subtopicsDone.includes(s)).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#111110]/30 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-label={topic.title}>
-      <button type="button" onClick={onClose} className="hidden flex-1 cursor-default sm:block" aria-label="Close topic details" />
-      <aside className="flex h-full w-full max-w-xl flex-col border-l border-[#e2e1dc] bg-[#fafaf8] shadow-xl">
-        {/* Sticky header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#e2e1dc] bg-white px-5 py-4">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#111110]/25"
+      role="dialog"
+      aria-modal="true"
+      aria-label={topic.title}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        className="hidden flex-1 cursor-default sm:block"
+        aria-label="Close topic details"
+      />
+      <aside className="flex h-full w-full max-w-lg flex-col border-l border-[#e2e1dc] bg-white shadow-xl">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-[#e2e1dc] px-6 py-5">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#5c5c57]">
-              <span>Phase {topic.phaseNumber}</span>
-              <span>·</span>
-              <span className="truncate">{topic.phaseTitle}</span>
-            </div>
-            <h2 className="mt-1 font-serif text-2xl leading-tight text-[#111110]">{topic.title}</h2>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${PRIORITY_META[topic.priority]}`}>
-                {topic.priority}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded border border-[#e2e1dc] bg-[#fafaf8] px-2 py-0.5 font-mono text-[10px] text-[#5c5c57] tabular-nums">
-                <Clock className="h-3 w-3" /> ~{topic.estHours}h
-              </span>
-              {gapHits.length > 0 && (
-                <span className="rounded border border-amber-600/30 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
-                  Gap: {gapHits.join(", ")}
-                </span>
-              )}
-            </div>
+            <p className="font-mono text-[11px] text-[#5c5c57]">
+              Phase {topic.phaseNumber} · ~{topic.estHours}h
+              {gapHits.length > 0 ? ` · Gap: ${gapHits.join(", ")}` : ""}
+            </p>
+            <h2 className="mt-1 font-serif text-3xl leading-tight text-[#111110]">
+              {topic.title}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 rounded-md border border-[#e2e1dc] bg-white p-1.5 text-[#5c5c57] hover:bg-[#f2f2ee] hover:text-[#111110]"
-            aria-label="Close drawer"
+            className="shrink-0 rounded-md p-1.5 text-[#5c5c57] hover:bg-[#f2f2ee] hover:text-[#111110]"
+            aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-          <p className="text-[13px] leading-relaxed text-[#3a3a36]">{topic.summary}</p>
-
-          {/* Status selector */}
-          <section className="rounded-[10px] border border-[#e2e1dc] bg-white p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#5c5c57]">
-                Progress status
-              </h3>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onQuickLogHours(topic, 1)}
-                  className="inline-flex items-center gap-1 rounded border border-[#e2e1dc] bg-[#fafaf8] px-2 py-0.5 font-mono text-[10px] text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
-                >
-                  <Plus className="h-2.5 w-2.5" /> Log 1h
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onQuickLogHours(topic, 2)}
-                  className="inline-flex items-center gap-1 rounded border border-[#e2e1dc] bg-[#fafaf8] px-2 py-0.5 font-mono text-[10px] text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
-                >
-                  <Plus className="h-2.5 w-2.5" /> Log 2h
-                </button>
+        {/* Body */}
+        <div className="flex-1 divide-y divide-[#e2e1dc] overflow-y-auto px-6">
+          <div className="space-y-4 py-5">
+            <p className="text-[14px] leading-relaxed text-[#3a3a36]">{topic.summary}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-md border border-[#e2e1dc] bg-[#f2f2ee] p-0.5 text-xs font-medium">
+                {(["not_started", "learning", "mastered", "skipped"] as const).map((st) => {
+                  const active =
+                    progress.status === st ||
+                    (st === "mastered" && progress.status === "practiced");
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => onStatusChange(topic.id, st)}
+                      className={`rounded-[4px] px-2.5 py-1 transition ${
+                        active
+                          ? "bg-white text-[#111110] shadow-xs"
+                          : "text-[#5c5c57] hover:text-[#111110]"
+                      }`}
+                    >
+                      {st === "not_started"
+                        ? "Todo"
+                        : st === "learning"
+                          ? "Learning"
+                          : st === "mastered"
+                            ? "Done"
+                            : "Skip"}
+                    </button>
+                  );
+                })}
               </div>
+              <button
+                type="button"
+                onClick={() => onQuickLogHours(topic, 1)}
+                className="inline-flex items-center gap-1 rounded-md border border-[#e2e1dc] px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+              >
+                <Plus className="h-3 w-3" /> Log 1h
+              </button>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-              {(["not_started", "learning", "practiced", "mastered", "skipped"] as const).map((status) => {
-                const active = progress.status === status;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => onStatusChange(topic.id, status)}
-                    className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition ${
-                      active
-                        ? STATUS_META[status].pill + " ring-1 ring-[#163a2e]/25"
-                        : "border-[#e2e1dc] bg-[#fafaf8] text-[#5c5c57] hover:bg-[#f2f2ee]"
-                    }`}
-                  >
-                    {STATUS_META[status].short}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          </div>
 
-          {/* Subtopics checklist */}
-          <section className="rounded-[10px] border border-[#e2e1dc] bg-white p-4">
-            <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#5c5c57]">
-                Subtopics to master
+          {/* Checklist */}
+          <div className="py-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5c5c57]">
+                What to know
               </h3>
-              <span className="font-mono text-[10px] text-[#5c5c57] tabular-nums">
-                {subDoneCount}/{topic.subtopics.length} checked
+              <span className="font-mono text-[11px] text-[#5c5c57] tabular-nums">
+                {subDoneCount}/{topic.subtopics.length}
               </span>
             </div>
-            <ul className="space-y-2">
+            <ul className="space-y-1.5">
               {topic.subtopics.map((sub) => {
                 const checked = progress.subtopicsDone.includes(sub);
                 return (
@@ -220,12 +209,18 @@ export function RoadmapTopicDrawer({
                     <button
                       type="button"
                       onClick={() => onToggleSubtopic(topic.id, sub)}
-                      className="flex w-full items-start gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-[#fafaf8]"
+                      className="flex w-full items-start gap-3 rounded-md px-1 py-1.5 text-left hover:bg-[#fafaf8]"
                     >
-                      <CheckCircle2
-                        className={`mt-0.5 h-4 w-4 shrink-0 ${checked ? "text-[#163a2e]" : "text-[#cfcec6]"}`}
-                      />
-                      <span className={`text-[13px] leading-snug ${checked ? "text-[#5c5c57] line-through" : "text-[#111110]"}`}>
+                      {checked ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#163a2e]" />
+                      ) : (
+                        <Circle className="mt-0.5 h-4 w-4 shrink-0 text-[#cfcec6]" />
+                      )}
+                      <span
+                        className={`text-[14px] leading-snug ${
+                          checked ? "text-[#8c8c85] line-through" : "text-[#111110]"
+                        }`}
+                      >
                         {sub}
                       </span>
                     </button>
@@ -233,124 +228,117 @@ export function RoadmapTopicDrawer({
                 );
               })}
             </ul>
-          </section>
-
-          {/* Practice task & Interview check */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <section className="rounded-[10px] border border-[#e2e1dc] bg-white p-4">
-              <h3 className="flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#163a2e]">
-                <Wrench className="h-3.5 w-3.5" /> Hands-on exercise
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#3a3a36]">{topic.practiceTask}</p>
-            </section>
-            <section className="rounded-[10px] border border-[#e2e1dc] bg-white p-4">
-              <h3 className="flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#163a2e]">
-                <MessageSquare className="h-3.5 w-3.5" /> Interview check
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#3a3a36]">{topic.interviewCheck}</p>
-            </section>
           </div>
 
-          {/* Curated resources */}
-          <section className="rounded-[10px] border border-[#e2e1dc] bg-white p-4">
-            <h3 className="mb-2.5 flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#5c5c57]">
-              <BookOpen className="h-3.5 w-3.5" /> Curated resources
+          {/* Resources */}
+          <div className="py-5">
+            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[#5c5c57]">
+              Best free resources
             </h3>
-            <div className="space-y-2">
+            <ul className="divide-y divide-[#f2f2ee]">
               {topic.resources.map((res) => (
-                <a
-                  key={res.url}
-                  href={res.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-xs transition hover:border-[#163a2e] hover:bg-white"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-[#111110]">{res.title}</div>
-                    {res.note && <div className="truncate text-[11px] text-[#5c5c57]">{res.note}</div>}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="rounded border border-[#e2e1dc] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#5c5c57]">
-                      {RESOURCE_TYPE_LABEL[res.type]}
+                <li key={res.url}>
+                  <a
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 py-2.5 text-[14px] text-[#163a2e] hover:underline"
+                  >
+                    <span className="truncate font-medium">{res.title}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-[#5c5c57]">
+                      {RESOURCE_LABEL[res.type]} · {res.cost}
+                      <ExternalLink className="h-3 w-3" />
                     </span>
-                    <span className="rounded border border-[#163a2e]/20 bg-[#eef3f0] px-1.5 py-0.5 font-mono text-[10px] text-[#163a2e]">
-                      {res.cost}
-                    </span>
-                    <ExternalLink className="h-3 w-3 text-[#5c5c57]" />
-                  </div>
-                </a>
+                  </a>
+                </li>
               ))}
+            </ul>
+          </div>
+
+          {/* Hands-on & Interview */}
+          <div className="space-y-4 py-5">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5c5c57]">
+                Practice by building
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-[#111110]">
+                {topic.practiceTask}
+              </p>
             </div>
-          </section>
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5c5c57]">
+                Be able to answer
+              </h3>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-[#111110]">
+                {topic.interviewCheck}
+              </p>
+            </div>
+          </div>
 
-          {/* Proof of work & notes */}
-          <section className="rounded-[10px] border border-[#e2e1dc] bg-white p-4 space-y-3">
-            <label className="block">
-              <span className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#5c5c57]">
-                <Link2 className="h-3 w-3" /> Proof-of-work link (GitHub repo, write-up, cert)
-              </span>
-              <input
-                type="url"
-                value={progress.proofUrl}
-                onChange={(e) => onUpdateField(topic.id, { proofUrl: e.target.value })}
-                placeholder="https://github.com/you/project"
-                className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-xs text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-mono text-[10px] font-medium uppercase tracking-wider text-[#5c5c57]">
-                Personal notes & key takeaways
-              </span>
-              <textarea
-                rows={4}
-                value={progress.note}
-                onChange={(e) => onUpdateField(topic.id, { note: e.target.value })}
-                placeholder="Write concise notes, trade-offs, commands you always forget, or follow-up questions..."
-                className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-xs text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e]"
-              />
-            </label>
-          </section>
-
-          {/* Cross-links */}
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/interview"
-              className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
-            >
-              Practice {role.shortTitle} interviews →
-            </Link>
-            <Link
-              href={`/jobs?q=${encodeURIComponent(role.jobQuery)}`}
-              className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
-            >
-              Browse {role.shortTitle} jobs →
-            </Link>
-            <Link
-              href="/resume"
-              className="rounded-md border border-[#e2e1dc] bg-white px-3 py-1.5 text-xs font-medium text-[#111110] hover:border-[#163a2e] hover:text-[#163a2e]"
-            >
-              Add to Resume Studio →
-            </Link>
+          {/* Notes & proof */}
+          <div className="space-y-3 py-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5c5c57]">
+              Notes &amp; proof link
+            </h3>
+            <input
+              type="url"
+              value={progress.proofUrl}
+              onChange={(e) => onUpdateField(topic.id, { proofUrl: e.target.value })}
+              placeholder="GitHub repo or blog post URL (optional)"
+              className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e] focus:bg-white"
+            />
+            <textarea
+              rows={3}
+              value={progress.note}
+              onChange={(e) => onUpdateField(topic.id, { note: e.target.value })}
+              placeholder="Jot down takeaways or links..."
+              className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-[13px] text-[#111110] outline-none placeholder:text-[#8c8c85] focus:border-[#163a2e] focus:bg-white"
+            />
+            <div className="flex flex-wrap gap-3 pt-1 text-xs font-medium text-[#163a2e]">
+              <Link href="/interview" className="hover:underline">
+                Practice {role.shortTitle} interviews →
+              </Link>
+              <Link href={`/jobs?q=${encodeURIComponent(role.jobQuery)}`} className="hover:underline">
+                See {role.shortTitle} jobs →
+              </Link>
+            </div>
           </div>
         </div>
 
-        {/* Sticky footer prev/next */}
-        <div className="flex items-center justify-between gap-2 border-t border-[#e2e1dc] bg-white px-5 py-3">
+        {/* Footer */}
+        <div className="flex items-center justify-between border-t border-[#e2e1dc] bg-[#fafaf8] px-6 py-3">
           <button
             type="button"
             disabled={!hasPrev}
             onClick={() => onNavigate("prev")}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-1.5 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5c5c57] hover:text-[#111110] disabled:opacity-30"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Previous topic
+            <ArrowLeft className="h-3.5 w-3.5" /> Previous
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onStatusChange(
+                topic.id,
+                progress.status === "mastered" ? "not_started" : "mastered"
+              )
+            }
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${
+              progress.status === "mastered"
+                ? "border border-[#e2e1dc] bg-white text-[#111110]"
+                : "bg-[#163a2e] text-white hover:bg-[#1e4d3e]"
+            }`}
+          >
+            <Check className="h-3.5 w-3.5" />
+            {progress.status === "mastered" ? "Mark incomplete" : "Mark done"}
           </button>
           <button
             type="button"
             disabled={!hasNext}
             onClick={() => onNavigate("next")}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#163a2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#111110] hover:text-[#163a2e] disabled:opacity-30"
           >
-            Next topic <ArrowRight className="h-3.5 w-3.5" />
+            Next <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </aside>
