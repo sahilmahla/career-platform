@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { analyzeResumeAgainstJob } from "@/modules/ats/analyzer";
+import { analyzeResumeAgainstJob, runAtsAuditV2 } from "@/modules/ats/analyzer";
 import {
   detectResumeFileKind,
   extractTextFromResumeBuffer,
@@ -9,11 +9,7 @@ import {
 
 const analyzeJsonSchema = z.object({
   resumeText: z.string().trim().min(30, "Paste at least 30 characters of your resume.").max(50_000),
-  jobDescription: z
-    .string()
-    .trim()
-    .min(30, "Paste at least 30 characters of the job description.")
-    .max(50_000),
+  jobDescription: z.string().trim().max(50_000).optional().default(""),
 });
 
 export async function POST(request: Request) {
@@ -24,14 +20,8 @@ export async function POST(request: Request) {
       const formData = await request.formData();
       const file = formData.get("file");
       const rawResumeText = formData.get("resumeText");
-      const jobDescription = formData.get("jobDescription");
-
-      if (typeof jobDescription !== "string" || jobDescription.trim().length < 30) {
-        return NextResponse.json(
-          { error: { code: "validation_error", message: "Paste at least 30 characters of the job description." } },
-          { status: 400 },
-        );
-      }
+      const jobDescriptionRaw = formData.get("jobDescription");
+      const jobDescription = typeof jobDescriptionRaw === "string" ? jobDescriptionRaw.trim() : "";
 
       let extractedText = "";
       let sourceFilename: string | null = null;
@@ -80,9 +70,11 @@ export async function POST(request: Request) {
         );
       }
 
-      const result = analyzeResumeAgainstJob(extractedText, jobDescription.trim());
+      const v1 = analyzeResumeAgainstJob(extractedText, jobDescription);
+      const audit = runAtsAuditV2(extractedText, jobDescription);
       return NextResponse.json({
-        ...result,
+        ...v1,
+        audit,
         sourceFilename,
         sourceKind,
         extractedTextPreview: extractedText.slice(0, 600),
@@ -120,9 +112,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = analyzeResumeAgainstJob(parsed.data.resumeText, parsed.data.jobDescription);
+  const v1 = analyzeResumeAgainstJob(parsed.data.resumeText, parsed.data.jobDescription);
+  const audit = runAtsAuditV2(parsed.data.resumeText, parsed.data.jobDescription);
   return NextResponse.json({
-    ...result,
+    ...v1,
+    audit,
     sourceFilename: null,
     sourceKind: "txt",
     extractedTextPreview: parsed.data.resumeText.slice(0, 600),

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDatabaseConfigured, query } from "@/lib/db";
 import { handleRouteError } from "@/lib/http";
+import { classifyJobCategory, computeJobQuality } from "@/modules/jobs/quality";
 import { fetchFromEnabledSources } from "@/modules/jobs/sync";
 
 declare global {
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   const q = searchParams.get("q")?.trim() ?? "";
   const workMode = searchParams.get("workMode")?.trim() ?? "";
   const source = searchParams.get("source")?.trim() ?? "";
-  const limit = Math.min(Math.max(Number(searchParams.get("limit") ?? 40) || 40, 1), 100);
+  const limit = Math.min(Math.max(Number(searchParams.get("limit") ?? 60) || 60, 1), 100);
 
   try {
     if (isDatabaseConfigured()) {
@@ -67,30 +68,42 @@ export async function GET(request: Request) {
 
       return NextResponse.json({
         mode: "postgres",
-        jobs: result.rows.map((r) => ({
-          id: r.slug || r.id,
-          applyMode: r.apply_mode,
-          source: r.source,
-          sourceUrl: r.source_url,
-          sourceAttribution: r.source_attribution,
-          companyName: r.company_name,
-          title: r.title,
-          location: r.location,
-          workMode: r.work_mode,
-          salaryMin: r.salary_min,
-          salaryMax: r.salary_max,
-          salaryCurrency: r.salary_currency,
-          extractedSkills: r.extracted_skills,
-          descriptionSnippet: r.description_text.slice(0, 260),
-          descriptionText: r.description_text,
-          postedAt: r.posted_at ? r.posted_at.toISOString() : null,
-        })),
+        jobs: result.rows.map((r) => {
+          const postedAt = r.posted_at ? r.posted_at.toISOString() : null;
+          const quality = computeJobQuality({
+            applyMode: r.apply_mode,
+            salaryMin: r.salary_min,
+            salaryMax: r.salary_max,
+            descriptionText: r.description_text,
+            postedAt,
+          });
+          return {
+            id: r.slug || r.id,
+            applyMode: r.apply_mode,
+            source: r.source,
+            sourceUrl: r.source_url,
+            sourceAttribution: r.source_attribution,
+            companyName: r.company_name,
+            title: r.title,
+            category: classifyJobCategory(r.title, r.description_text),
+            location: r.location,
+            workMode: r.work_mode,
+            salaryMin: r.salary_min,
+            salaryMax: r.salary_max,
+            salaryCurrency: r.salary_currency,
+            extractedSkills: r.extracted_skills,
+            descriptionSnippet: r.description_text.slice(0, 260),
+            descriptionText: r.description_text,
+            postedAt,
+            qualityScore: quality.qualityScore,
+            freshnessBadge: quality.freshnessBadge,
+          };
+        }),
       });
     }
 
-    // Live cached fallback when DATABASE_URL is unset in local dev.
     if (!globalThis.__cpLiveJobsCache || globalThis.__cpLiveJobsCache.expiresAt < Date.now()) {
-      const { jobs } = await fetchFromEnabledSources(25);
+      const { jobs } = await fetchFromEnabledSources(40);
       globalThis.__cpLiveJobsCache = {
         jobs,
         expiresAt: Date.now() + LIVE_CACHE_MS,
@@ -118,23 +131,37 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       mode: "live",
-      jobs: filtered.map((j) => ({
-        id: j.dedupHash.slice(0, 16),
-        source: j.source,
-        sourceUrl: j.sourceUrl,
-        sourceAttribution: j.sourceAttribution,
-        companyName: j.companyName,
-        title: j.title,
-        location: j.location,
-        workMode: j.workMode,
-        salaryMin: j.salaryMin,
-        salaryMax: j.salaryMax,
-        salaryCurrency: j.salaryCurrency,
-        extractedSkills: j.extractedSkills,
-        descriptionSnippet: j.descriptionText.slice(0, 260),
-        descriptionText: j.descriptionText,
-        postedAt: j.postedAt ? j.postedAt.toISOString() : null,
-      })),
+      jobs: filtered.map((j) => {
+        const postedAt = j.postedAt ? j.postedAt.toISOString() : null;
+        const quality = computeJobQuality({
+          applyMode: "external",
+          salaryMin: j.salaryMin,
+          salaryMax: j.salaryMax,
+          descriptionText: j.descriptionText,
+          postedAt,
+        });
+        return {
+          id: j.dedupHash.slice(0, 16),
+          applyMode: "external",
+          source: j.source,
+          sourceUrl: j.sourceUrl,
+          sourceAttribution: j.sourceAttribution,
+          companyName: j.companyName,
+          title: j.title,
+          category: classifyJobCategory(j.title, j.descriptionText),
+          location: j.location,
+          workMode: j.workMode,
+          salaryMin: j.salaryMin,
+          salaryMax: j.salaryMax,
+          salaryCurrency: j.salaryCurrency,
+          extractedSkills: j.extractedSkills,
+          descriptionSnippet: j.descriptionText.slice(0, 260),
+          descriptionText: j.descriptionText,
+          postedAt,
+          qualityScore: quality.qualityScore,
+          freshnessBadge: quality.freshnessBadge,
+        };
+      }),
     });
   } catch (error) {
     return handleRouteError(error);
