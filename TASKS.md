@@ -152,7 +152,7 @@ Every task has a concrete deliverable and acceptance criteria. Do not claim a fe
 - **Execution model (95% client-side — zero server export compute):**
 - [x] `F3-1` **Structured Full Resume Builder:** Header/headline/contact, Summary, Experience (role/company/location/dates/bullets), Projects, Grouped Skills, Education, Certifications, Languages.
 - [x] `F3-2` **Section Order, Visibility Toggles & Page-Fit Controls:** Move up/down reordering, hide/show toggles, **A4 vs. US Letter**, density (`compact/regular/roomy`), accent swatches, and live word/metric/page-overflow pill.
-- [x] `F3-3` **8 Distinct ATS-Safe Templates:** *Classic Serif*, *Modern Forest*, *Executive Minimal*, *Harvard Graduate*, *Compact Technical*, *Two-Column Safe*, *Sales & Impact*, *Product Editorial*.
+- [x] `F3-3` **56 Distinct ATS-Safe Templates (`modules/resumes/templates.ts`):** 8 categories × 7 unique declarative specs (*Modern, Classic, Tech & Data, Executive, Editorial, Academic, Graduate, Two-Column*), searchable mini-wireframe gallery, true scaled Letter/A4 paper canvas, live page-break guides (zero overflow/clipping), and independent scrollable editor + preview panes.
 - [x] `F3-4` **100% Client-Side Export Engine:** Browser-side `.docx` export (`docx` `Packer.toBlob`), vector `@media print` PDF export, JSON backup/restore, and plain-text copy.
 - [x] `F3-5` **Multiple Named Versions:** Create, switch, duplicate, delete versions autosaved to `localStorage` (+ optional cloud sync button).
 - [x] `F3-6` **Live Embedded ATS Hygiene Pill & Action-Verb Helper:** Real-time word/metric/passive-verb/page pill and toggleable action-verb bank.
