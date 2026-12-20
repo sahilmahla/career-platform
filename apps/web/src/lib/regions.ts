@@ -78,6 +78,67 @@ export const REGIONS: RegionPricing[] = [
   },
 ];
 
+const EU_COUNTRIES = new Set([
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU",
+  "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+]);
+
 export function getRegionPricing(code: RegionCode): RegionPricing {
   return REGIONS.find((r) => r.code === code) ?? REGIONS[0]!;
+}
+
+/**
+ * Maps an ISO-3166 alpha-2 country code (e.g. CF-IPCountry) to a pricing region.
+ * Mirrors services/api/internal/billing/billing.go.
+ */
+export function regionFromCountryCode(countryCode: string | null | undefined): RegionCode | null {
+  const cc = (countryCode ?? "").trim().toUpperCase();
+  if (!cc || cc === "XX" || cc === "T1") return null;
+  if (cc === "US") return "US";
+  if (cc === "GB" || cc === "UK") return "UK";
+  if (cc === "CA") return "CA";
+  if (cc === "AU" || cc === "NZ") return "AU";
+  if (cc === "IN") return "IN";
+  if (EU_COUNTRIES.has(cc)) return "EU";
+  return "ROW";
+}
+
+export function regionFromLocale(locale: string | null | undefined): RegionCode | null {
+  if (!locale) return null;
+  const parts = locale.trim().split(/[-_]/);
+  if (parts.length >= 2) {
+    const mapped = regionFromCountryCode(parts[1]);
+    if (mapped) return mapped;
+  }
+  return null;
+}
+
+export function regionFromTimeZone(tz: string | null | undefined): RegionCode | null {
+  const zone = (tz ?? "").trim();
+  if (!zone) return null;
+  if (zone === "Asia/Kolkata" || zone === "Asia/Calcutta") return "IN";
+  if (zone === "Europe/London" || zone === "Europe/Belfast") return "UK";
+  if (zone.startsWith("Australia/") || zone === "Pacific/Auckland") return "AU";
+  if (
+    /^America\/(Toronto|Montreal|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Whitehorse|Yellowknife|Iqaluit)$/.test(
+      zone,
+    )
+  ) {
+    return "CA";
+  }
+  if (
+    /^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Indianapolis|Boise|Juneau)|Pacific\/Honolulu/.test(
+      zone,
+    )
+  ) {
+    return "US";
+  }
+  if (zone.startsWith("Europe/")) {
+    // Non-EU major zones fall through to ROW; EU capitals stay EU.
+    if (/^Europe\/(Moscow|Istanbul|Kiev|Kyiv|Minsk|Belgrade|Zurich|Oslo)/.test(zone)) {
+      return "ROW";
+    }
+    return "EU";
+  }
+  return "ROW";
 }
