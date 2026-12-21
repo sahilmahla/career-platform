@@ -8,37 +8,28 @@ import {
   type JobLanguage,
 } from "@/modules/jobs/geo";
 import { classifyJobCategory, computeJobQuality } from "@/modules/jobs/quality";
+import { loadJobsSnapshot, type HydratedSnapshotJob } from "@/modules/jobs/snapshot";
 import { searchAdzunaLive } from "@/modules/jobs/sources/adzuna";
 import { fetchFromEnabledSources } from "@/modules/jobs/sync";
-
-type CachedJob = Awaited<ReturnType<typeof fetchFromEnabledSources>>["jobs"][number] & {
-  _countries: string[];
-  _language: JobLanguage;
-  _category: ReturnType<typeof classifyJobCategory>;
-  _qualityScore: number;
-  _freshnessBadge: string;
-  _postedAtIso: string | null;
-  _postedMs: number;
-  _searchBlob: string;
-  _isDirectEmployer: boolean;
-};
 
 declare global {
   var __cpLiveJobsCache:
     | {
         expiresAt: number;
         jobs: Awaited<ReturnType<typeof fetchFromEnabledSources>>["jobs"];
-        enriched?: CachedJob[];
+        enriched?: HydratedSnapshotJob[];
         sources?: Awaited<ReturnType<typeof fetchFromEnabledSources>>["sources"];
+        countryCounts?: Record<string, number>;
         indiaCount?: number;
         directCount?: number;
+        refreshing?: boolean;
       }
     | undefined;
 }
 
 export const maxDuration = 30;
 
-const LIVE_CACHE_MS = 15 * 60 * 1000;
+const LIVE_CACHE_MS = 20 * 60 * 1000;
 const DIRECT_ATS_SOURCES = new Set(["direct", "greenhouse", "lever", "ashby", "smartrecruiters"]);
 const ALLOWED_SOURCES = [
   "remotive",
@@ -56,31 +47,142 @@ const ALLOWED_SOURCES = [
   "direct",
 ];
 
-function enrichJob(j: Awaited<ReturnType<typeof fetchFromEnabledSources>>["jobs"][number]): CachedJob {
-  const _postedAtIso = j.postedAt ? j.postedAt.toISOString() : null;
-  const _postedMs = j.postedAt ? j.postedAt.getTime() : 0;
+function enrichJob(j: Awaited<ReturnType<typeof fetchFromEnabledSources>>["jobs"][number]): HydratedSnapshotJob {
+  const postedAt = j.postedAt ? j.postedAt.toISOString() : null;
   const isDirect = DIRECT_ATS_SOURCES.has(j.source);
   const q = computeJobQuality({
     applyMode: isDirect ? "direct" : "external",
     salaryMin: j.salaryMin,
     salaryMax: j.salaryMax,
     descriptionText: j.descriptionText,
-    postedAt: _postedAtIso,
+    postedAt,
   });
-  const _countries = inferJobCountries(j.location, j.countryCode);
-  const _language = inferJobLanguage(j.title, j.descriptionText);
-  const _category = classifyJobCategory(j.title, j.descriptionText);
+  const countryCodes = inferJobCountries(j.location, j.countryCode);
+  const language = inferJobLanguage(j.title, j.descriptionText);
+  const category = classifyJobCategory(j.title, j.descriptionText);
   return {
-    ...j,
-    _countries,
-    _language,
-    _category,
-    _qualityScore: q.qualityScore,
-    _freshnessBadge: q.freshnessBadge,
-    _postedAtIso,
-    _postedMs,
-    _isDirectEmployer: isDirect,
+    id: j.dedupHash.slice(0, 16),
+    applyMode: isDirect ? "direct" : "external",
+    source: j.source,
+    sourceUrl: j.sourceUrl,
+    sourceAttribution: j.sourceAttribution,
+    companyName: j.companyName,
+    title: j.title,
+    category,
+    location: j.location,
+    countryCodes,
+    language,
+    workMode: j.workMode,
+    salaryMin: j.salaryMin,
+    salaryMax: j.salaryMax,
+    salaryCurrency: j.salaryCurrency,
+    extractedSkills: j.extractedSkills.slice(0, 10),
+    descriptionSnippet: j.descriptionText.slice(0, 220),
+    descriptionText: j.detailRef ? "" : j.descriptionText.slice(0, 1400),
+    detailRef: j.detailRef ?? null,
+    postedAt,
+    qualityScore: q.qualityScore,
+    freshnessBadge: q.freshnessBadge,
+    _postedMs: j.postedAt ? j.postedAt.getTime() : 0,
     _searchBlob: `${j.title} ${j.companyName} ${j.location ?? ""} ${j.extractedSkills.join(" ")} ${j.source}`.toLowerCase(),
+  };
+}
+
+function serializeListItem(j: HydratedSnapshotJob) {
+  return {
+    id: j.id,
+    applyMode: j.applyMode,
+    source: j.source,
+    sourceUrl: j.sourceUrl,
+    sourceAttribution: j.sourceAttribution,
+    companyName: j.companyName,
+    title: j.title,
+    category: j.category,
+    location: j.location,
+    countryCodes: j.countryCodes,
+    language: j.language,
+    workMode: j.workMode,
+    salaryMin: j.salaryMin,
+    salaryMax: j.salaryMax,
+    salaryCurrency: j.salaryCurrency,
+    extractedSkills: j.extractedSkills,
+    descriptionSnippet: j.descriptionSnippet,
+    // Full description is loaded on-demand via /api/jobs/detail to keep list pages ~15 KB.
+    descriptionText: "",
+    detailRef: j.detailRef,
+    postedAt: j.postedAt,
+    qualityScore: j.qualityScore,
+    freshnessBadge: j.freshnessBadge,
+  };
+}
+
+function filterAndPaginate(
+  all: HydratedSnapshotJob[],
+  opts: {
+    q: string;
+    workMode: string;
+    source: string;
+    country: string;
+    scope: "country_global" | "country" | "global";
+    language: string;
+    categoryFilter: string;
+    applyTab: string;
+    postedDays: number;
+    sortBy: string;
+    page: number;
+    limit: number;
+  },
+) {
+  const ql = opts.q.toLowerCase();
+  const maxAgeMs = opts.postedDays > 0 ? opts.postedDays * 24 * 60 * 60 * 1000 : 0;
+  const nowMs = Date.now();
+
+  const baseFiltered = all.filter((j) => {
+    if (opts.workMode && ["remote", "hybrid", "onsite"].includes(opts.workMode) && j.workMode !== opts.workMode) {
+      return false;
+    }
+    if (opts.source && j.source !== opts.source) return false;
+    if (opts.country && !matchesCountryFilter(j.countryCodes, opts.country, opts.scope)) return false;
+    if (opts.language !== "all" && j.language !== (opts.language as JobLanguage)) return false;
+    if (opts.applyTab === "direct" && j.applyMode !== "direct") return false;
+    if (opts.applyTab === "external" && j.applyMode === "direct") return false;
+    if (maxAgeMs > 0 && j._postedMs > 0 && nowMs - j._postedMs > maxAgeMs) return false;
+    if (ql && !j._searchBlob.includes(ql)) return false;
+    return true;
+  });
+
+  const categoryCounts: Record<string, number> = {};
+  for (const j of baseFiltered) {
+    categoryCounts[j.category] = (categoryCounts[j.category] ?? 0) + 1;
+  }
+
+  const filtered =
+    opts.categoryFilter !== "all"
+      ? baseFiltered.filter((j) => j.category === opts.categoryFilter)
+      : baseFiltered;
+
+  if (opts.sortBy === "newest") {
+    filtered.sort((a, b) => b._postedMs - a._postedMs);
+  } else {
+    filtered.sort((a, b) => {
+      if (b.qualityScore !== a.qualityScore) return b.qualityScore - a.qualityScore;
+      return b._postedMs - a._postedMs;
+    });
+  }
+
+  const totalMatched = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalMatched / opts.limit));
+  const safePage = Math.min(Math.max(1, opts.page), totalPages);
+  const start = (safePage - 1) * opts.limit;
+
+  return {
+    totalMatched,
+    totalPages,
+    page: safePage,
+    offset: start,
+    hasMore: start + opts.limit < totalMatched,
+    categoryCounts,
+    jobs: filtered.slice(start, start + opts.limit).map(serializeListItem),
   };
 }
 
@@ -98,10 +200,17 @@ export async function GET(request: Request) {
   const scope: "country_global" | "country" | "global" =
     scopeRaw === "country" || scopeRaw === "country_global" ? scopeRaw : "global";
   const language = (searchParams.get("language")?.trim() ?? "all").toLowerCase();
-  const offset = Math.max(0, Number(searchParams.get("offset") ?? 0) || 0);
-  const limit = Math.min(Math.max(Number(searchParams.get("limit") ?? 60) || 60, 1), 200);
+  const limit = Math.min(Math.max(Number(searchParams.get("limit") ?? 30) || 30, 1), 100);
+  const offsetParam = searchParams.get("offset");
+  const pageParam = searchParams.get("page");
+  const page = pageParam
+    ? Math.max(1, Number(pageParam) || 1)
+    : offsetParam
+      ? Math.floor(Math.max(0, Number(offsetParam) || 0) / limit) + 1
+      : 1;
 
   try {
+    // 1. PostgreSQL path (true 200k+ row scale with GIN full-text search & SQL pagination).
     if (isDatabaseConfigured()) {
       const conditions = [`is_active = true`, `source <> 'user_paste'`];
       const params: unknown[] = [];
@@ -118,9 +227,23 @@ export async function GET(request: Request) {
         params.push(source);
         conditions.push(`source = $${params.length}`);
       }
+      if (applyTab === "direct") conditions.push(`apply_mode = 'direct'`);
+      if (applyTab === "external") conditions.push(`apply_mode <> 'direct'`);
+      if (postedDays > 0) {
+        params.push(postedDays);
+        conditions.push(`posted_at >= now() - make_interval(days => $${params.length})`);
+      }
 
-      const dbLimit = 1000;
-      params.push(dbLimit);
+      const whereSql = conditions.join(" and ");
+      const countRes = await query<{ total: string; direct_total: string }>(
+        `select count(*)::text as total,
+                count(*) filter (where apply_mode = 'direct')::text as direct_total
+         from jobs where is_active = true and source <> 'user_paste'`,
+      );
+      const totalAvailable = Number(countRes.rows[0]?.total ?? 0);
+      const directAvailable = Number(countRes.rows[0]?.direct_total ?? 0);
+
+      params.push(2000);
       const result = await query<{
         id: string;
         slug: string | null;
@@ -144,13 +267,13 @@ export async function GET(request: Request) {
                 location, country_code, work_mode, salary_min, salary_max, salary_currency,
                 extracted_skills, description_text, posted_at
          from jobs
-         where ${conditions.join(" and ")}
+         where ${whereSql}
          order by (case when apply_mode = 'direct' then 0 else 1 end), posted_at desc nulls last, created_at desc
          limit $${params.length}`,
         params,
       );
 
-      const enriched = result.rows.map((r) => {
+      const enriched: HydratedSnapshotJob[] = result.rows.map((r) => {
         const postedAt = r.posted_at ? r.posted_at.toISOString() : null;
         const quality = computeJobQuality({
           applyMode: r.apply_mode,
@@ -161,7 +284,7 @@ export async function GET(request: Request) {
         });
         return {
           id: r.slug || r.id,
-          applyMode: r.apply_mode as "direct" | "external",
+          applyMode: r.apply_mode === "direct" ? "direct" : "external",
           source: r.source,
           sourceUrl: r.source_url,
           sourceAttribution: r.source_attribution,
@@ -175,158 +298,181 @@ export async function GET(request: Request) {
           salaryMin: r.salary_min,
           salaryMax: r.salary_max,
           salaryCurrency: r.salary_currency,
-          extractedSkills: r.extracted_skills,
-          descriptionSnippet: r.description_text.slice(0, 260),
-          descriptionText: r.description_text.slice(0, 2200),
-          detailRef: null as string | null,
+          extractedSkills: r.extracted_skills.slice(0, 10),
+          descriptionSnippet: r.description_text.slice(0, 220),
+          descriptionText: r.description_text.slice(0, 1400),
+          detailRef: null,
           postedAt,
           qualityScore: quality.qualityScore,
           freshnessBadge: quality.freshnessBadge,
+          _postedMs: r.posted_at ? r.posted_at.getTime() : 0,
+          _searchBlob: `${r.title} ${r.company_name} ${r.location ?? ""}`.toLowerCase(),
         };
       });
 
-      const filtered = enriched.filter((j) => {
-        if (country && !matchesCountryFilter(j.countryCodes, country, scope)) return false;
-        if (language !== "all" && j.language !== (language as JobLanguage)) return false;
-        if (categoryFilter !== "all" && j.category !== categoryFilter) return false;
-        if (applyTab === "direct" && j.applyMode !== "direct") return false;
-        if (applyTab === "external" && j.applyMode === "direct") return false;
-        return true;
-      });
-
-      const categoryCounts: Record<string, number> = {};
-      for (const j of filtered) {
-        categoryCounts[j.category] = (categoryCounts[j.category] ?? 0) + 1;
-      }
-
-      return NextResponse.json({
-        mode: "postgres",
-        totalAvailable: enriched.length,
-        totalMatched: filtered.length,
-        indiaAvailable: enriched.filter((j) => j.countryCodes.includes("IN")).length,
-        directAvailable: enriched.filter((j) => j.applyMode === "direct").length,
-        categoryCounts,
-        offset,
+      const paged = filterAndPaginate(enriched, {
+        q: "",
+        workMode: "",
+        source: "",
+        country,
+        scope,
+        language,
+        categoryFilter,
+        applyTab: "all",
+        postedDays: 0,
+        sortBy,
+        page,
         limit,
-        hasMore: offset + limit < filtered.length,
-        jobs: filtered.slice(offset, offset + limit),
       });
+
+      return NextResponse.json(
+        {
+          mode: "postgres",
+          totalAvailable,
+          directAvailable,
+          indiaAvailable: enriched.filter((j) => j.countryCodes.includes("IN")).length,
+          countryAvailable: country ? enriched.filter((j) => matchesCountryFilter(j.countryCodes, country, "country")).length : totalAvailable,
+          ...paged,
+          limit,
+        },
+        { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } },
+      );
     }
 
-    if (
-      !globalThis.__cpLiveJobsCache ||
-      globalThis.__cpLiveJobsCache.expiresAt < Date.now() ||
-      !globalThis.__cpLiveJobsCache.enriched
-    ) {
-      const { jobs, sources } = await fetchFromEnabledSources(20_000);
+    // 2. Fast build-time gzipped snapshot (zero cold-start lag on Vercel!).
+    const snapshot = loadJobsSnapshot();
+    if (snapshot && snapshot.jobs.length > 0) {
+      const paged = filterAndPaginate(snapshot.jobs, {
+        q,
+        workMode,
+        source,
+        country,
+        scope,
+        language,
+        categoryFilter,
+        applyTab,
+        postedDays,
+        sortBy,
+        page,
+        limit,
+      });
+
+      let marketTotal: number | null = null;
+      if (process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY && country && country !== "GLOBAL") {
+        try {
+          const adz = await searchAdzunaLive({ country, q, page: 1, resultsPerPage: 10 });
+          if (adz) marketTotal = adz.marketTotal;
+        } catch {
+          // non-fatal
+        }
+      }
+
+      const countryAvailable =
+        country && country !== "GLOBAL" ? (snapshot.countryCounts[country] ?? 0) : snapshot.jobs.length;
+
+      return NextResponse.json(
+        {
+          mode: "snapshot",
+          generatedAt: snapshot.generatedAt,
+          totalAvailable: snapshot.jobs.length,
+          indiaAvailable: snapshot.indiaCount,
+          countryAvailable,
+          directAvailable: snapshot.directCount,
+          marketTotal,
+          adzunaConfigured: Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY),
+          sources: snapshot.sources,
+          ...paged,
+          limit,
+        },
+        {
+          headers: {
+            "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
+          },
+        },
+      );
+    }
+
+    // 3. Live fetch fallback with stale-while-revalidate cache (used if snapshot not yet built).
+    const existing = globalThis.__cpLiveJobsCache;
+    if (!existing || !existing.enriched) {
+      const { jobs, sources } = await fetchFromEnabledSources(35_000);
       const enriched = jobs.map(enrichJob);
-      const indiaCount = enriched.filter((j) => j._countries.includes("IN")).length;
-      const directCount = enriched.filter((j) => j._isDirectEmployer).length;
+      const countryCounts: Record<string, number> = {};
+      let directCount = 0;
+      for (const j of enriched) {
+        if (j.applyMode === "direct") directCount += 1;
+        for (const c of j.countryCodes) countryCounts[c] = (countryCounts[c] ?? 0) + 1;
+      }
       globalThis.__cpLiveJobsCache = {
         jobs,
         enriched,
         sources,
-        indiaCount,
+        countryCounts,
+        indiaCount: countryCounts.IN ?? 0,
         directCount,
         expiresAt: Date.now() + LIVE_CACHE_MS,
       };
+    } else if (existing.expiresAt < Date.now() && !existing.refreshing) {
+      existing.refreshing = true;
+      void fetchFromEnabledSources(35_000)
+        .then(({ jobs, sources }) => {
+          const enriched = jobs.map(enrichJob);
+          const countryCounts: Record<string, number> = {};
+          let directCount = 0;
+          for (const j of enriched) {
+            if (j.applyMode === "direct") directCount += 1;
+            for (const c of j.countryCodes) countryCounts[c] = (countryCounts[c] ?? 0) + 1;
+          }
+          globalThis.__cpLiveJobsCache = {
+            jobs,
+            enriched,
+            sources,
+            countryCounts,
+            indiaCount: countryCounts.IN ?? 0,
+            directCount,
+            expiresAt: Date.now() + LIVE_CACHE_MS,
+          };
+        })
+        .catch(() => {
+          if (globalThis.__cpLiveJobsCache) globalThis.__cpLiveJobsCache.refreshing = false;
+        });
     }
 
-    const cache = globalThis.__cpLiveJobsCache;
+    const cache = globalThis.__cpLiveJobsCache!;
     const all = cache.enriched!;
-    const ql = q.toLowerCase();
-    const maxAgeMs = postedDays > 0 ? postedDays * 24 * 60 * 60 * 1000 : 0;
-    const nowMs = Date.now();
-
-    // Base filter (before category pill) so category counts reflect current geo/search/mode.
-    const baseFiltered = all.filter((j) => {
-      if (workMode && ["remote", "hybrid", "onsite"].includes(workMode) && j.workMode !== workMode) {
-        return false;
-      }
-      if (source && j.source !== source) return false;
-      if (country && !matchesCountryFilter(j._countries, country, scope)) return false;
-      if (language !== "all" && j._language !== (language as JobLanguage)) return false;
-      if (applyTab === "direct" && !j._isDirectEmployer) return false;
-      if (applyTab === "external" && j._isDirectEmployer) return false;
-      if (maxAgeMs > 0 && j._postedMs > 0 && nowMs - j._postedMs > maxAgeMs) return false;
-      if (ql && !j._searchBlob.includes(ql)) return false;
-      return true;
+    const paged = filterAndPaginate(all, {
+      q,
+      workMode,
+      source,
+      country,
+      scope,
+      language,
+      categoryFilter,
+      applyTab,
+      postedDays,
+      sortBy,
+      page,
+      limit,
     });
-
-    const categoryCounts: Record<string, number> = {};
-    for (const j of baseFiltered) {
-      categoryCounts[j._category] = (categoryCounts[j._category] ?? 0) + 1;
-    }
-
-    const filtered =
-      categoryFilter !== "all"
-        ? baseFiltered.filter((j) => j._category === categoryFilter)
-        : baseFiltered;
-
-    if (sortBy === "newest") {
-      filtered.sort((a, b) => b._postedMs - a._postedMs);
-    } else {
-      filtered.sort((a, b) => {
-        if (b._qualityScore !== a._qualityScore) return b._qualityScore - a._qualityScore;
-        return b._postedMs - a._postedMs;
-      });
-    }
-
-    // Optional live Adzuna market count when developer keys are configured.
-    let marketTotal: number | null = null;
-    if (process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY && country && country !== "GLOBAL") {
-      try {
-        const adz = await searchAdzunaLive({ country, q, page: 1, resultsPerPage: 10 });
-        if (adz) marketTotal = adz.marketTotal;
-      } catch {
-        // non-fatal
-      }
-    }
-
-    const slice = filtered.slice(offset, offset + limit).map((j) => ({
-      id: j.dedupHash.slice(0, 16),
-      applyMode: (j._isDirectEmployer ? "direct" : "external") as "direct" | "external",
-      source: j.source,
-      sourceUrl: j.sourceUrl,
-      sourceAttribution: j.sourceAttribution,
-      companyName: j.companyName,
-      title: j.title,
-      category: j._category,
-      location: j.location,
-      countryCodes: j._countries,
-      language: j._language,
-      workMode: j.workMode,
-      salaryMin: j.salaryMin,
-      salaryMax: j.salaryMax,
-      salaryCurrency: j.salaryCurrency,
-      extractedSkills: j.extractedSkills,
-      descriptionSnippet: j.descriptionText.slice(0, 260),
-      descriptionText: j.detailRef ? "" : j.descriptionText.slice(0, 2400),
-      detailRef: j.detailRef ?? null,
-      postedAt: j._postedAtIso,
-      qualityScore: j._qualityScore,
-      freshnessBadge: j._freshnessBadge,
-    }));
+    const countryAvailable =
+      country && country !== "GLOBAL" ? (cache.countryCounts?.[country] ?? 0) : all.length;
 
     return NextResponse.json(
       {
         mode: "live",
         totalAvailable: all.length,
-        totalMatched: filtered.length,
         indiaAvailable: cache.indiaCount ?? 0,
+        countryAvailable,
         directAvailable: cache.directCount ?? 0,
-        marketTotal,
+        marketTotal: null,
         adzunaConfigured: Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY),
-        categoryCounts,
         sources: cache.sources ?? [],
-        offset,
+        ...paged,
         limit,
-        hasMore: offset + limit < filtered.length,
-        jobs: slice,
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+          "Cache-Control": "public, s-maxage=900, stale-while-revalidate=86400",
         },
       },
     );

@@ -80,6 +80,25 @@ export const GREENHOUSE_BOARDS: AtsBoardEntry[] = [
   { slug: "fastly", company: "Fastly" },
   { slug: "sofi", company: "SoFi" },
   { slug: "carta", company: "Carta" },
+  { slug: "andurilindustries", company: "Anduril" },
+  { slug: "rocketlab", company: "Rocket Lab" },
+  { slug: "doordashusa", company: "DoorDash" },
+  { slug: "coreweave", company: "CoreWeave" },
+  { slug: "canonical", company: "Canonical" },
+  { slug: "waymo", company: "Waymo" },
+  { slug: "roblox", company: "Roblox" },
+  { slug: "riotgames", company: "Riot Games" },
+  { slug: "klaviyo", company: "Klaviyo" },
+  { slug: "epicgames", company: "Epic Games" },
+  { slug: "nuro", company: "Nuro" },
+  { slug: "smartsheet", company: "Smartsheet" },
+  { slug: "ziprecruiter", company: "ZipRecruiter" },
+  { slug: "twitch", company: "Twitch" },
+  { slug: "pagerduty", company: "PagerDuty" },
+  { slug: "hubspotjobs", company: "HubSpot" },
+  { slug: "discord", company: "Discord" },
+  { slug: "squarespace", company: "Squarespace" },
+  { slug: "airtable", company: "Airtable" },
 ];
 
 export const LEVER_BOARDS: AtsBoardEntry[] = [
@@ -164,8 +183,8 @@ interface GreenhouseResponse {
 export class GreenhouseSource implements JobSource {
   readonly name = "greenhouse" as const;
 
-  async fetchJobs(limit = 20_000): Promise<NormalizedJob[]> {
-    const settled = await runPool(GREENHOUSE_BOARDS, 16, async (board) => {
+  async fetchJobs(limit = 35_000): Promise<NormalizedJob[]> {
+    const settled = await runPool(GREENHOUSE_BOARDS, 18, async (board) => {
       const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${board.slug}/jobs`, {
         headers: { Accept: "application/json", "User-Agent": UA },
         signal: AbortSignal.timeout(8_000),
@@ -390,11 +409,21 @@ interface SmartRecruitersResponse {
 export class SmartRecruitersSource implements JobSource {
   readonly name = "smartrecruiters" as const;
 
-  async fetchJobs(limit = 6_000): Promise<NormalizedJob[]> {
+  async fetchJobs(limit = 12_000): Promise<NormalizedJob[]> {
     const tasks: Array<{ slug: string; company: string; country?: string; offset: number }> = [];
     for (const board of SMARTRECRUITERS_BOARDS) {
-      // Pull global head page + complete India slices (all 659 Bosch, all 347 Eurofins, etc.).
-      tasks.push({ slug: board.slug, company: board.company, offset: 0 });
+      // Pull broad global slices for large MNCs plus complete India slices.
+      const globalOffsets =
+        board.slug === "BoschGroup"
+          ? [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400]
+          : board.slug === "Eurofins"
+            ? [0, 100, 200, 300, 400, 500, 600, 700, 800, 900]
+            : ["Sutherland", "NielsenIQ", "AveryDennison", "Experian", "WesternDigital"].includes(board.slug)
+              ? [0, 100, 200, 300]
+              : [0];
+      for (const offset of globalOffsets) {
+        tasks.push({ slug: board.slug, company: board.company, offset });
+      }
       if (board.fetchIndiaSlice) {
         const indiaOffsets =
           board.slug === "BoschGroup"
