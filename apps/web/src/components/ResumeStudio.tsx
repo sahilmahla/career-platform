@@ -254,7 +254,10 @@ export function ResumeStudio() {
           else if (list[0]) setActiveId(list[0].id);
         }
       }
-      const savedTpl = localStorage.getItem(TEMPLATE_KEY);
+      const urlTpl = new URLSearchParams(window.location.search).get("template");
+      const savedTpl = urlTpl && RESUME_TEMPLATES.some((t) => t.id === urlTpl)
+        ? urlTpl
+        : localStorage.getItem(TEMPLATE_KEY);
       if (savedTpl && RESUME_TEMPLATES.some((t) => t.id === savedTpl)) {
         const found = getTemplateById(savedTpl);
         setTemplateId(found.id);

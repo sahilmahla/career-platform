@@ -8,7 +8,7 @@ import { formatPlanLabel } from "@/modules/billing/entitlements";
 export const runtime = "nodejs";
 
 const checkoutSchema = z.object({
-  plan: z.enum(["sprint_7d", "pro_monthly", "pass_90d"]),
+  plan: z.enum(["sprint_7d", "pro_monthly", "pass_90d", "lifetime"]),
   regionCode: z.enum(["US", "UK", "EU", "CA", "AU", "IN", "ROW"]).default("US"),
 });
 
@@ -19,11 +19,12 @@ function billingProviderConfig() {
     sprint_7d: process.env.BILLING_CHECKOUT_URL_SPRINT_7D?.trim(),
     pro_monthly: process.env.BILLING_CHECKOUT_URL_PRO_MONTHLY?.trim(),
     pass_90d: process.env.BILLING_CHECKOUT_URL_PASS_90D?.trim(),
+    lifetime: process.env.BILLING_CHECKOUT_URL_LIFETIME?.trim(),
   };
   const configured = Boolean(
     provider &&
       webhookSecret &&
-      (checkoutUrls.sprint_7d || checkoutUrls.pro_monthly || checkoutUrls.pass_90d),
+      (checkoutUrls.sprint_7d || checkoutUrls.pro_monthly || checkoutUrls.pass_90d || checkoutUrls.lifetime),
   );
   return { provider: provider || "paddle", configured, checkoutUrls };
 }
