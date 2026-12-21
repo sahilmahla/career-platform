@@ -12,6 +12,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Portable standalone build: deploy anywhere (Docker, VPS, Coolify, Fly.io).
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/api/jobs": ["./.cache/jobs-snapshot.json.gz"],
+    "/jobs/[id]": ["./.cache/jobs-snapshot.json.gz"],
+  },
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,

@@ -1,7 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "buildCommand": "npx tsx scripts/build-jobs-snapshot.ts && npm run build",
   "functions": {
+    "src/app/api/jobs/route.ts": {
+      "maxDuration": 30
+    },
+    "src/app/api/jobs/detail/route.ts": {
+      "maxDuration": 15
+    },
     "src/app/api/resumes/parse/route.ts": {
       "maxDuration": 30
     },

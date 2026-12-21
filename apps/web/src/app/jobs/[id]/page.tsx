@@ -5,6 +5,7 @@ import { DirectApplyForm } from "@/components/DirectApplyForm";
 import { ReportJobButton } from "@/components/ReportJobButton";
 import { brand } from "@/config/brand";
 import { isDatabaseConfigured, query } from "@/lib/db";
+import { loadJobsSnapshot } from "@/modules/jobs/snapshot";
 import { fetchAtsJobDetail } from "@/modules/jobs/sources/ats-boards";
 import { fetchFromEnabledSources } from "@/modules/jobs/sync";
 
@@ -79,6 +80,40 @@ async function findJob(idOrSlug: string): Promise<JobDetail | null> {
         postedAt: r.posted_at ? r.posted_at.toISOString() : null,
       };
     }
+  }
+
+  // Check prebuilt snapshot first for instant <30ms detail pages.
+  const snapshot = loadJobsSnapshot();
+  const snapMatch = snapshot?.byId.get(idOrSlug);
+  if (snapMatch) {
+    let descriptionText = snapMatch.descriptionText || snapMatch.descriptionSnippet;
+    if (snapMatch.detailRef) {
+      try {
+        const hydrated = await fetchAtsJobDetail(snapMatch.detailRef);
+        if (hydrated && hydrated.length > 60) descriptionText = hydrated;
+      } catch {
+        // fallback to snippet
+      }
+    }
+    return {
+      id: snapMatch.id,
+      slug: null,
+      source: snapMatch.source,
+      sourceUrl: snapMatch.sourceUrl,
+      sourceAttribution: snapMatch.sourceAttribution,
+      applyMode: "external",
+      companyName: snapMatch.companyName,
+      title: snapMatch.title,
+      location: snapMatch.location,
+      workMode: snapMatch.workMode,
+      salaryMin: snapMatch.salaryMin,
+      salaryMax: snapMatch.salaryMax,
+      salaryCurrency: snapMatch.salaryCurrency,
+      mustHaveSkills: [],
+      extractedSkills: snapMatch.extractedSkills,
+      descriptionText,
+      postedAt: snapMatch.postedAt,
+    };
   }
 
   const cache = globalThis.__cpLiveJobsCache;

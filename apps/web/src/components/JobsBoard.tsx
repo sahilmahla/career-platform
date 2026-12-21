@@ -7,6 +7,8 @@ import {
   BookmarkCheck,
   Building2,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   FileText,
   Globe,
@@ -22,11 +24,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { JobAlertsManager } from "@/components/JobAlertsManager";
 import { useRegion } from "@/components/RegionProvider";
-import {
-  JOB_COUNTRY_OPTIONS,
-  JOB_LANGUAGE_LABELS,
-  type JobLanguage,
-} from "@/modules/jobs/geo";
+import { JOB_LANGUAGE_LABELS, type JobLanguage } from "@/modules/jobs/geo";
 import { JOB_CATEGORY_LABELS, type JobCategory } from "@/modules/jobs/quality";
 
 interface JobItem {
@@ -54,7 +52,39 @@ interface JobItem {
   freshnessBadge?: string;
 }
 
+interface JobsApiPayload {
+  mode?: string;
+  jobs: JobItem[];
+  totalAvailable: number;
+  totalMatched: number;
+  indiaAvailable: number;
+  countryAvailable: number;
+  directAvailable: number;
+  marketTotal: number | null;
+  categoryCounts: Record<string, number>;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 const DIRECT_ATS = new Set(["direct", "greenhouse", "lever", "ashby", "smartrecruiters"]);
+
+const COUNTRY_DISPLAY: Record<string, string> = {
+  IN: "India",
+  US: "United States",
+  UK: "United Kingdom",
+  EU: "Europe",
+  CA: "Canada",
+  AU: "Australia",
+  DE: "Germany",
+  FR: "France",
+  NL: "Netherlands",
+  ES: "Spain",
+  SG: "Singapore",
+  AE: "UAE",
+  ROW: "Your region",
+};
 
 const AVATAR_GRADIENTS = [
   "from-emerald-500 to-teal-700",
@@ -97,25 +127,41 @@ function formatSalary(job: JobItem): string | null {
   return `${cur} ${(job.salaryMax ?? job.salaryMin)!.toLocaleString()}`;
 }
 
-const JOB_PREFS_KEY = "cp_job_prefs_v2";
-const PAGE_SIZE = 60;
+function pageNumbers(current: number, total: number): Array<number | "dots"> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const out: Array<number | "dots"> = [1];
+  if (current > 3) out.push("dots");
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let p = start; p <= end; p++) out.push(p);
+  if (current < total - 2) out.push("dots");
+  out.push(total);
+  return out;
+}
+
+const JOB_PREFS_KEY = "cp_job_prefs_v3";
+const PAGE_SIZE = 30;
 
 export function JobsBoard() {
-  const { region } = useRegion();
+  const { region, detectedSource } = useRegion();
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [totalAvailable, setTotalAvailable] = useState<number>(0);
   const [totalMatched, setTotalMatched] = useState<number>(0);
-  const [indiaAvailable, setIndiaAvailable] = useState<number>(0);
+  const [countryAvailable, setCountryAvailable] = useState<number>(0);
   const [directAvailable, setDirectAvailable] = useState<number>(0);
   const [marketTotal, setMarketTotal] = useState<number | null>(null);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
-  const [hasMore, setHasMore] = useState<boolean>(false);
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [cacheMode, setCacheMode] = useState<string>("");
 
   const [q, setQ] = useState("");
+  const [appliedQ, setAppliedQ] = useState("");
   const [workMode, setWorkMode] = useState("");
   const [source, setSource] = useState("");
-  const [scope, setScope] = useState<"country_global" | "country" | "global">("country_global");
-  const [country, setCountry] = useState<string>("");
+  // Clean 2-mode switcher: user's detected country vs Global.
+  const [viewScope, setViewScope] = useState<"local" | "global">("local");
+  const [includeRemoteGlobal, setIncludeRemoteGlobal] = useState<boolean>(true);
   const [language, setLanguage] = useState<string>("en");
   const [postedDays, setPostedDays] = useState<string>("");
   const [category, setCategory] = useState<string>("all");
@@ -135,11 +181,15 @@ export function JobsBoard() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prefsReady, setPrefsReady] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const responseCache = useRef<Map<string, JobsApiPayload>>(new Map());
+  const listTopRef = useRef<HTMLDivElement>(null);
+
+  const userCountryCode = region && region !== "ROW" ? region : "GLOBAL";
+  const userCountryName = COUNTRY_DISPLAY[userCountryCode] ?? "Global";
 
   useEffect(() => {
     try {
@@ -151,12 +201,12 @@ export function JobsBoard() {
       const rawPrefs = localStorage.getItem(JOB_PREFS_KEY);
       if (rawPrefs) {
         const p = JSON.parse(rawPrefs) as {
-          scope?: "country_global" | "country" | "global";
-          country?: string;
+          viewScope?: "local" | "global";
+          includeRemoteGlobal?: boolean;
           language?: string;
         };
-        if (p.scope) setScope(p.scope);
-        if (p.country) setCountry(p.country);
+        if (p.viewScope === "local" || p.viewScope === "global") setViewScope(p.viewScope);
+        if (typeof p.includeRemoteGlobal === "boolean") setIncludeRemoteGlobal(p.includeRemoteGlobal);
         if (p.language) setLanguage(p.language);
       }
     } catch {
@@ -165,13 +215,7 @@ export function JobsBoard() {
     setPrefsReady(true);
   }, []);
 
-  const effectiveCountry = country || (region === "ROW" ? "GLOBAL" : region);
-
-  function savePrefs(next: {
-    scope: "country_global" | "country" | "global";
-    country: string;
-    language: string;
-  }) {
+  function savePrefs(next: { viewScope: "local" | "global"; includeRemoteGlobal: boolean; language: string }) {
     try {
       localStorage.setItem(JOB_PREFS_KEY, JSON.stringify(next));
     } catch {
@@ -179,110 +223,125 @@ export function JobsBoard() {
     }
   }
 
-  async function fetchJobs(opts?: {
-    append?: boolean;
-    offset?: number;
-    q?: string;
-    workMode?: string;
-    source?: string;
-    country?: string;
-    scope?: "country_global" | "country" | "global";
-    language?: string;
-    category?: string;
-    applyTab?: "all" | "direct" | "external";
-    postedDays?: string;
-    sortBy?: "quality" | "match" | "newest";
-  }) {
-    const append = opts?.append ?? false;
-    const offset = opts?.offset ?? 0;
-    if (append) setLoadingMore(true);
-    else setLoading(true);
-    setError(null);
+  function applyPayload(data: JobsApiPayload, scrollTop: boolean) {
+    setJobs(data.jobs ?? []);
+    setTotalAvailable(Number(data.totalAvailable ?? 0));
+    setTotalMatched(Number(data.totalMatched ?? 0));
+    setCountryAvailable(Number(data.countryAvailable ?? 0));
+    setDirectAvailable(Number(data.directAvailable ?? 0));
+    setMarketTotal(typeof data.marketTotal === "number" ? data.marketTotal : null);
+    setCategoryCounts(data.categoryCounts ?? {});
+    setPage(Number(data.page ?? 1));
+    setTotalPages(Number(data.totalPages ?? 1));
+    setCacheMode(data.mode ?? "");
+    setSelectedId((data.jobs ?? [])[0]?.id ?? null);
+    if (scrollTop) {
+      listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
+  async function fetchJobs(targetPage: number, opts?: { q?: string; scrollTop?: boolean }) {
+    const effectiveScope: "country_global" | "country" | "global" =
+      viewScope === "global" || userCountryCode === "GLOBAL"
+        ? "global"
+        : includeRemoteGlobal
+          ? "country_global"
+          : "country";
+
+    const qVal = (opts?.q ?? appliedQ).trim();
     const params = new URLSearchParams();
-    const qVal = (opts?.q ?? q).trim();
-    const wmVal = opts?.workMode ?? workMode;
-    const srcVal = opts?.source ?? source;
-    const cVal = opts?.country ?? effectiveCountry;
-    const scVal = opts?.scope ?? scope;
-    const langVal = opts?.language ?? language;
-    const catVal = opts?.category ?? category;
-    const appVal = opts?.applyTab ?? applyTab;
-    const pdVal = opts?.postedDays ?? postedDays;
-    const sVal = opts?.sortBy ?? sortBy;
-
     if (qVal) params.set("q", qVal);
-    if (wmVal) params.set("workMode", wmVal);
-    if (srcVal) params.set("source", srcVal);
-    if (scVal !== "global" && cVal) params.set("country", cVal);
-    params.set("scope", scVal);
-    if (langVal && langVal !== "all") params.set("language", langVal);
-    if (catVal && catVal !== "all") params.set("category", catVal);
-    if (appVal && appVal !== "all") params.set("applyTab", appVal);
-    if (pdVal) params.set("postedDays", pdVal);
-    params.set("sort", sVal === "newest" ? "newest" : "quality");
-    params.set("offset", String(offset));
+    if (workMode) params.set("workMode", workMode);
+    if (source) params.set("source", source);
+    if (effectiveScope !== "global") params.set("country", userCountryCode);
+    params.set("scope", effectiveScope);
+    if (language && language !== "all") params.set("language", language);
+    if (category && category !== "all") params.set("category", category);
+    if (applyTab && applyTab !== "all") params.set("applyTab", applyTab);
+    if (postedDays) params.set("postedDays", postedDays);
+    params.set("sort", sortBy === "newest" ? "newest" : "quality");
+    params.set("page", String(targetPage));
     params.set("limit", String(PAGE_SIZE));
 
+    const cacheKey = params.toString();
+    const cached = responseCache.current.get(cacheKey);
+    if (cached) {
+      setError(null);
+      setLoading(false);
+      applyPayload(cached, Boolean(opts?.scrollTop));
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
     try {
-      const res = await fetch(`/api/jobs?${params.toString()}`);
-      const data = await res.json();
+      const res = await fetch(`/api/jobs?${cacheKey}`);
+      const data = (await res.json()) as JobsApiPayload & { error?: { message?: string } };
       if (!res.ok) {
         setError(data?.error?.message ?? "Could not load jobs right now.");
-        if (!append) setJobs([]);
+        setJobs([]);
         return;
       }
-      const nextJobs: JobItem[] = data.jobs ?? [];
-      setJobs((prev) => {
-        if (!append) return nextJobs;
-        const existing = new Set(prev.map((p) => p.id));
-        return [...prev, ...nextJobs.filter((j) => !existing.has(j.id))];
-      });
-      setTotalAvailable(Number(data.totalAvailable ?? nextJobs.length));
-      setTotalMatched(Number(data.totalMatched ?? nextJobs.length));
-      setIndiaAvailable(Number(data.indiaAvailable ?? 0));
-      setDirectAvailable(Number(data.directAvailable ?? 0));
-      setMarketTotal(typeof data.marketTotal === "number" ? data.marketTotal : null);
-      if (data.categoryCounts && typeof data.categoryCounts === "object") {
-        setCategoryCounts(data.categoryCounts as Record<string, number>);
+      // Keep browser query cache bounded (last 40 queries).
+      if (responseCache.current.size >= 40) {
+        const firstKey = responseCache.current.keys().next().value;
+        if (firstKey) responseCache.current.delete(firstKey);
       }
-      setHasMore(Boolean(data.hasMore));
-      if (!append) {
-        setSelectedId(nextJobs[0]?.id ?? null);
-      }
+      responseCache.current.set(cacheKey, data);
+      applyPayload(data, Boolean(opts?.scrollTop));
     } catch {
       setError("Network error while fetching jobs.");
     } finally {
       setLoading(false);
-      setLoadingMore(false);
     }
   }
 
+  // Wait until RegionProvider detects the visitor's real country so we don't flash US first.
   useEffect(() => {
-    if (!prefsReady) return;
-    void fetchJobs({ offset: 0 });
+    if (!prefsReady || detectedSource === "default") return;
+    void fetchJobs(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefsReady, effectiveCountry, scope, language, category, applyTab, postedDays, workMode, source, sortBy]);
+  }, [
+    prefsReady,
+    detectedSource,
+    userCountryCode,
+    viewScope,
+    includeRemoteGlobal,
+    language,
+    category,
+    applyTab,
+    postedDays,
+    workMode,
+    source,
+    sortBy,
+    appliedQ,
+  ]);
 
-  // Lazy-hydrate full job description for Greenhouse / SmartRecruiters roles on selection.
   const selectedJob = useMemo(
     () => jobs.find((j) => j.id === selectedId) ?? jobs[0] ?? null,
     [jobs, selectedId],
   );
 
+  // Lazy-hydrate full description only for the currently inspected role.
   useEffect(() => {
-    if (!selectedJob?.detailRef) return;
-    const ref = selectedJob.detailRef;
-    if (detailCache[ref]) return;
+    if (!selectedJob) return;
+    const key = selectedJob.id;
+    if (detailCache[key]) return;
+    if (!selectedJob.detailRef && selectedJob.descriptionText.length > 200) return;
+
     let cancelled = false;
     setDetailLoading(true);
-    fetch(`/api/jobs/detail?ref=${encodeURIComponent(ref)}`)
+    const qs = new URLSearchParams();
+    if (selectedJob.detailRef) qs.set("ref", selectedJob.detailRef);
+    qs.set("id", selectedJob.id);
+
+    fetch(`/api/jobs/detail?${qs.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data?.descriptionText) return;
         setDetailCache((prev) => ({
           ...prev,
-          [ref]: {
+          [key]: {
             text: String(data.descriptionText),
             skills: Array.isArray(data.extractedSkills) ? data.extractedSkills : [],
           },
@@ -329,7 +388,7 @@ export function JobsBoard() {
 
   const rankedJobs = useMemo(() => {
     const withMatch = jobs.map((job) => {
-      const hydrated = job.detailRef ? detailCache[job.detailRef] : undefined;
+      const hydrated = detailCache[job.id];
       const effectiveSkills = hydrated?.skills.length ? hydrated.skills : job.extractedSkills;
       const effectiveJob = hydrated ? { ...job, extractedSkills: effectiveSkills, descriptionText: hydrated.text } : job;
       const match = resumeText.trim().length >= 30 ? computeClientMatch(resumeText, effectiveJob) : null;
@@ -385,10 +444,7 @@ export function JobsBoard() {
   }
 
   function sendToTailor(job: JobItem) {
-    const desc =
-      (job.detailRef ? detailCache[job.detailRef]?.text : undefined) ||
-      job.descriptionText ||
-      job.descriptionSnippet;
+    const desc = detailCache[job.id]?.text || job.descriptionText || job.descriptionSnippet;
     try {
       sessionStorage.setItem(
         "cp_selected_job",
@@ -404,15 +460,6 @@ export function JobsBoard() {
     }
   }
 
-  const quickMarkets = [
-    { label: "India + Global", c: "IN", s: "country_global" as const },
-    { label: "India only", c: "IN", s: "country" as const },
-    { label: "US", c: "US", s: "country" as const },
-    { label: "UK", c: "UK", s: "country" as const },
-    { label: "Europe", c: "EU", s: "country" as const },
-    { label: "Global (all)", c: "GLOBAL", s: "global" as const },
-  ];
-
   const activeFilterCount = [source, postedDays, applyTab !== "all" ? "1" : ""].filter(Boolean).length;
 
   return (
@@ -423,7 +470,7 @@ export function JobsBoard() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="font-serif text-2xl tracking-tight text-slate-950 sm:text-3xl dark:text-white">
-                Live Job Index
+                Jobs in {viewScope === "global" || userCountryCode === "GLOBAL" ? "Worldwide" : userCountryName}
               </h1>
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
                 <span className="relative flex h-2 w-2">
@@ -431,10 +478,13 @@ export function JobsBoard() {
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
                 {loading && totalAvailable === 0
-                  ? "Indexing live employer boards…"
+                  ? "Loading live index…"
                   : marketTotal
                     ? `${marketTotal.toLocaleString()} market roles · ${totalAvailable.toLocaleString()} indexed`
-                    : `${totalAvailable.toLocaleString()} live · ${indiaAvailable.toLocaleString()} India · ${directAvailable.toLocaleString()} direct`}
+                    : `${totalAvailable.toLocaleString()} live · ${directAvailable.toLocaleString()} direct`}
+                {cacheMode === "snapshot" && (
+                  <span className="text-[10px] font-normal opacity-75">· cached</span>
+                )}
               </span>
             </div>
 
@@ -482,7 +532,7 @@ export function JobsBoard() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void fetchJobs({ offset: 0, q });
+              setAppliedQ(q);
             }}
             className="mt-4 flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:flex-row sm:items-center dark:border-white/12 dark:bg-[#0e131b]"
           >
@@ -492,7 +542,7 @@ export function JobsBoard() {
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search title, company, or skill (e.g. Stripe, Go, Data Engineer, Product)"
+                placeholder="Search title, company, or skill (e.g. Go, Product, Stripe, Data)"
                 className="w-full rounded-xl bg-transparent py-2.5 pl-9 pr-3 text-[13px] text-slate-950 outline-none placeholder:text-slate-400 dark:text-white"
               />
             </div>
@@ -509,30 +559,12 @@ export function JobsBoard() {
                 <option value="onsite">On-site</option>
               </select>
               <select
-                aria-label="Target country"
-                value={scope === "global" ? "GLOBAL" : effectiveCountry}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const nextScope = val === "GLOBAL" ? "global" : scope === "global" ? "country_global" : scope;
-                  setCountry(val);
-                  setScope(nextScope);
-                  savePrefs({ scope: nextScope, country: val, language });
-                }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#151c27] dark:text-slate-200"
-              >
-                {JOB_COUNTRY_OPTIONS.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Preferred job language"
+                aria-label="Language"
                 value={language}
                 onChange={(e) => {
                   const nextLang = e.target.value;
                   setLanguage(nextLang);
-                  savePrefs({ scope, country, language: nextLang });
+                  savePrefs({ viewScope, includeRemoteGlobal, language: nextLang });
                 }}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#151c27] dark:text-slate-200"
               >
@@ -551,57 +583,81 @@ export function JobsBoard() {
             </div>
           </form>
 
-          {/* Quick Market Pills + Collapsible Drawers */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {quickMarkets.map((m) => {
-                const active =
-                  (m.s === "global" && scope === "global") ||
-                  (m.s !== "global" && scope === m.s && effectiveCountry === m.c);
-                return (
+          {/* Clean 2-Option Market Switcher: Detected Country vs Global ONLY */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {userCountryCode !== "GLOBAL" && (
+                <div
+                  role="group"
+                  aria-label="Location scope"
+                  className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold dark:border-white/10 dark:bg-[#151c27]"
+                >
                   <button
-                    key={m.label}
                     type="button"
                     onClick={() => {
-                      setCountry(m.c);
-                      setScope(m.s);
-                      savePrefs({ scope: m.s, country: m.c, language });
+                      setViewScope("local");
+                      savePrefs({ viewScope: "local", includeRemoteGlobal, language });
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                      active
-                        ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                        : "border-slate-200 bg-white/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20"
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition ${
+                      viewScope === "local"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"
                     }`}
                   >
-                    {m.s === "global" && <Globe className="h-3 w-3" />}
-                    {m.label}
+                    <MapPin className="h-3 w-3" />
+                    {userCountryName}
+                    {countryAvailable > 0 && (
+                      <span className={`font-mono text-[10px] tabular-nums ${viewScope === "local" ? "text-white/85" : "text-slate-400"}`}>
+                        {countryAvailable.toLocaleString()}
+                      </span>
+                    )}
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewScope("global");
+                      savePrefs({ viewScope: "global", includeRemoteGlobal, language });
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition ${
+                      viewScope === "global"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white"
+                    }`}
+                  >
+                    <Globe className="h-3 w-3" />
+                    Global
+                    {totalAvailable > 0 && (
+                      <span className={`font-mono text-[10px] tabular-nums ${viewScope === "global" ? "text-white/85" : "text-slate-400"}`}>
+                        {totalAvailable.toLocaleString()}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {viewScope === "local" && userCountryCode !== "GLOBAL" && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={includeRemoteGlobal}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setIncludeRemoteGlobal(next);
+                      savePrefs({ viewScope, includeRemoteGlobal: next, language });
+                    }}
+                    className="h-3.5 w-3.5 rounded accent-emerald-600"
+                  />
+                  Include worldwide remote
+                </label>
+              )}
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="flex items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400">
               <span className="font-mono tabular-nums">
                 {loading
                   ? "Loading…"
-                  : scope !== "global" && totalAvailable > totalMatched
-                    ? `${totalMatched.toLocaleString()} in view of ${totalAvailable.toLocaleString()} total`
-                    : `${totalMatched.toLocaleString()} matching`}
+                  : `${totalMatched.toLocaleString()} matching · Page ${page}/${totalPages}`}
               </span>
-              {!loading && scope !== "global" && totalAvailable > totalMatched && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCountry("GLOBAL");
-                    setScope("global");
-                    setLanguage("all");
-                    savePrefs({ scope: "global", country: "GLOBAL", language: "all" });
-                  }}
-                  className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
-                >
-                  View all {totalAvailable.toLocaleString()}
-                </button>
-              )}
               <select
                 aria-label="Sort results"
                 value={sortBy}
@@ -627,7 +683,7 @@ export function JobsBoard() {
                     {resumeLabel ? `Ranking against: ${resumeLabel}` : "Attach your PDF or DOCX resume"}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Scores every role locally on skill overlap — zero cost, instant feedback.
+                    Scores visible roles locally on skill overlap — zero cost, instant feedback.
                   </p>
                 </div>
               </div>
@@ -663,7 +719,7 @@ export function JobsBoard() {
           {/* Expandable Alerts */}
           {showAlerts && (
             <div className="mt-3">
-              <JobAlertsManager initialQuery={q} />
+              <JobAlertsManager initialQuery={appliedQ} />
             </div>
           )}
 
@@ -765,7 +821,7 @@ export function JobsBoard() {
       </section>
 
       {/* Main Master-Detail Workspace */}
-      <div className="mx-auto max-w-7xl px-5 py-6">
+      <div ref={listTopRef} className="mx-auto max-w-7xl scroll-mt-16 px-5 py-6">
         {error && (
           <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800">
             {error}
@@ -813,7 +869,7 @@ export function JobsBoard() {
         })()}
 
         <div className="grid gap-5 pb-20 lg:grid-cols-12 lg:pb-0">
-          {/* LEFT: Compact Scannable Job List */}
+          {/* LEFT: Fast Scannable Job List */}
           <div className="space-y-2.5 lg:col-span-5">
             {loading &&
               Array.from({ length: 6 }).map((_, idx) => (
@@ -834,10 +890,11 @@ export function JobsBoard() {
                 <button
                   type="button"
                   onClick={() => {
-                    setScope("global");
+                    setViewScope("global");
                     setLanguage("all");
                     setCategory("all");
                     setQ("");
+                    setAppliedQ("");
                   }}
                   className="font-semibold text-emerald-600 underline underline-offset-2 dark:text-emerald-400"
                 >
@@ -847,83 +904,122 @@ export function JobsBoard() {
               </div>
             )}
 
-            {rankedJobs.map(({ job, match }) => {
-              const isSelected = activeEntry?.job.id === job.id;
-              const isDirect = DIRECT_ATS.has(job.source);
-              const sal = formatSalary(job);
+            {!loading &&
+              rankedJobs.map(({ job, match }) => {
+                const isSelected = activeEntry?.job.id === job.id;
+                const isDirect = DIRECT_ATS.has(job.source);
+                const sal = formatSalary(job);
 
-              return (
-                <button
-                  key={job.id}
-                  type="button"
-                  onClick={() => setSelectedId(job.id)}
-                  className={`group flex w-full gap-3.5 rounded-2xl border p-4 text-left transition-all duration-150 ${
-                    isSelected
-                      ? "border-emerald-500/60 bg-white shadow-md shadow-emerald-500/8 ring-1 ring-emerald-500/20 dark:border-emerald-400/50 dark:bg-[#111926]"
-                      : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm dark:border-white/10 dark:bg-[#0e131b] dark:hover:border-white/20"
-                  }`}
-                >
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xs font-bold text-white shadow-xs ${avatarTone(job.companyName)}`}
-                    aria-hidden="true"
+                return (
+                  <button
+                    key={job.id}
+                    type="button"
+                    onClick={() => setSelectedId(job.id)}
+                    className={`group flex w-full gap-3.5 rounded-2xl border p-4 text-left transition-all duration-150 ${
+                      isSelected
+                        ? "border-emerald-500/60 bg-white shadow-md shadow-emerald-500/8 ring-1 ring-emerald-500/20 dark:border-emerald-400/50 dark:bg-[#111926]"
+                        : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm dark:border-white/10 dark:bg-[#0e131b] dark:hover:border-white/20"
+                    }`}
                   >
-                    {companyInitials(job.companyName)}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="line-clamp-1 text-[14px] font-semibold text-slate-950 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-400">
-                        {job.title}
-                      </h2>
-                      {match && (
-                        <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
-                          {match.pct}%
-                        </span>
-                      )}
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xs font-bold text-white shadow-xs ${avatarTone(job.companyName)}`}
+                      aria-hidden="true"
+                    >
+                      {companyInitials(job.companyName)}
                     </div>
 
-                    <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{job.companyName}</span>
-                      {" · "}
-                      {job.location || "Worldwide"}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h2 className="line-clamp-1 text-[14px] font-semibold text-slate-950 group-hover:text-emerald-700 dark:text-white dark:group-hover:text-emerald-400">
+                          {job.title}
+                        </h2>
+                        {match && (
+                          <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                            {match.pct}%
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      {isDirect && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                          Direct
+                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">{job.companyName}</span>
+                        {" · "}
+                        {job.location || "Worldwide"}
+                      </p>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        {isDirect && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                            Direct
+                          </span>
+                        )}
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                          {job.workMode}
                         </span>
-                      )}
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
-                        {job.workMode}
-                      </span>
-                      {sal && (
-                        <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 tabular-nums dark:text-sky-300">
-                          {sal}
-                        </span>
-                      )}
-                      {job.freshnessBadge && job.freshnessBadge !== "Older" && (
-                        <span className="text-[10px] text-slate-400">{job.freshnessBadge}</span>
-                      )}
+                        {sal && (
+                          <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 tabular-nums dark:text-sky-300">
+                            {sal}
+                          </span>
+                        )}
+                        {job.freshnessBadge && job.freshnessBadge !== "Older" && (
+                          <span className="text-[10px] text-slate-400">{job.freshnessBadge}</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
 
-            {!loading && hasMore && (
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() => void fetchJobs({ append: true, offset: jobs.length })}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-xs font-semibold text-slate-900 transition hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-60 dark:border-white/10 dark:bg-[#0e131b] dark:text-white dark:hover:border-emerald-400"
+            {/* True Server-Backed Page-Number Pagination (scales cleanly to 200k+ roles) */}
+            {!loading && totalPages > 1 && (
+              <nav
+                aria-label="Job results pagination"
+                className="flex flex-wrap items-center justify-between gap-2 pt-3"
               >
-                {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {loadingMore
-                  ? "Loading more…"
-                  : `Load ${Math.min(PAGE_SIZE, totalMatched - jobs.length)} more (${(totalMatched - jobs.length).toLocaleString()} remaining)`}
-              </button>
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => void fetchJobs(page - 1, { scrollTop: true })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-[#0e131b] dark:text-slate-200"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </button>
+
+                <div className="flex items-center gap-1">
+                  {pageNumbers(page, totalPages).map((item, idx) =>
+                    item === "dots" ? (
+                      <span key={`d-${idx}`} className="px-1.5 font-mono text-xs text-slate-400">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => void fetchJobs(item, { scrollTop: true })}
+                        aria-current={item === page ? "page" : undefined}
+                        className={`min-w-8 rounded-lg border px-2 py-1.5 font-mono text-xs font-semibold tabular-nums transition ${
+                          item === page
+                            ? "border-emerald-600 bg-emerald-600 text-white"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500 dark:border-white/10 dark:bg-[#0e131b] dark:text-slate-300"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    ),
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => void fetchJobs(page + 1, { scrollTop: true })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-[#0e131b] dark:text-slate-200"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </nav>
             )}
           </div>
 
@@ -933,10 +1029,7 @@ export function JobsBoard() {
               (() => {
                 const { job, match } = activeEntry;
                 const isDirect = DIRECT_ATS.has(job.source);
-                const fullText =
-                  (job.detailRef ? detailCache[job.detailRef]?.text : undefined) ||
-                  job.descriptionText ||
-                  job.descriptionSnippet;
+                const fullText = detailCache[job.id]?.text || job.descriptionText || job.descriptionSnippet;
                 const sal = formatSalary(job);
                 const isSaved = savedIds.includes(job.id);
                 const isComparing = compareIds.includes(job.id);
@@ -1088,7 +1181,7 @@ export function JobsBoard() {
                         <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                           Role description
                         </h3>
-                        {detailLoading && job.detailRef && !detailCache[job.detailRef] ? (
+                        {detailLoading && !detailCache[job.id] ? (
                           <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-500" />
                             Loading full description directly from {job.companyName}…

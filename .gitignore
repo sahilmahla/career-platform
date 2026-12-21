@@ -39,6 +39,8 @@ node_modules/
 dist/
 build/
 .next/
+.cache/
+apps/web/.cache/
 .astro/
 .wrangler/
 .svelte-kit/

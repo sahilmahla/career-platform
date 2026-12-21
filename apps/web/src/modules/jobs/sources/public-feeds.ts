@@ -85,8 +85,8 @@ interface ArbeitnowJob {
 export class ArbeitnowSource implements JobSource {
   readonly name = "arbeitnow" as const;
 
-  async fetchJobs(limit = 600): Promise<NormalizedJob[]> {
-    const pages = limit > 200 ? [1, 2, 3] : limit > 100 ? [1, 2] : [1];
+  async fetchJobs(limit = 2_400): Promise<NormalizedJob[]> {
+    const pages = limit > 500 ? [1, 2, 3, 4, 5, 6, 7, 8] : limit > 200 ? [1, 2, 3] : limit > 100 ? [1, 2] : [1];
     const settled = await Promise.allSettled(
       pages.map(async (p) => {
         const res = await fetch(`https://www.arbeitnow.com/api/job-board-api?page=${p}`, {
