@@ -9,6 +9,7 @@ export interface RegionPricing {
     sprint7d: string;
     proMonthly: string;
     pass90d: string;
+    lifetime: string;
     teardown: string;
   };
   b2b: {
@@ -25,7 +26,7 @@ export const REGIONS: RegionPricing[] = [
     label: "United States",
     currency: "USD",
     symbol: "$",
-    b2c: { sprint7d: "$11", proMonthly: "$26", pass90d: "$69", teardown: "$69" },
+    b2c: { sprint7d: "$11", proMonthly: "$26", pass90d: "$69", lifetime: "$99", teardown: "$69" },
     b2b: { directJobPost: "$269", featuredBoost: "$89", hrGrowthMonthly: "$169", agencyScaleMonthly: "$295" },
   },
   {
@@ -33,7 +34,7 @@ export const REGIONS: RegionPricing[] = [
     label: "United Kingdom",
     currency: "GBP",
     symbol: "£",
-    b2c: { sprint7d: "£9", proMonthly: "£21", pass90d: "£55", teardown: "£55" },
+    b2c: { sprint7d: "£9", proMonthly: "£21", pass90d: "£55", lifetime: "£79", teardown: "£55" },
     b2b: { directJobPost: "£215", featuredBoost: "£69", hrGrowthMonthly: "£135", agencyScaleMonthly: "£235" },
   },
   {
@@ -41,7 +42,7 @@ export const REGIONS: RegionPricing[] = [
     label: "European Union",
     currency: "EUR",
     symbol: "€",
-    b2c: { sprint7d: "€10", proMonthly: "€24", pass90d: "€63", teardown: "€63" },
+    b2c: { sprint7d: "€10", proMonthly: "€24", pass90d: "€63", lifetime: "€89", teardown: "€63" },
     b2b: { directJobPost: "€249", featuredBoost: "€79", hrGrowthMonthly: "€155", agencyScaleMonthly: "€269" },
   },
   {
@@ -49,7 +50,7 @@ export const REGIONS: RegionPricing[] = [
     label: "Canada",
     currency: "CAD",
     symbol: "C$",
-    b2c: { sprint7d: "C$15", proMonthly: "C$35", pass90d: "C$94", teardown: "C$94" },
+    b2c: { sprint7d: "C$15", proMonthly: "C$35", pass90d: "C$94", lifetime: "C$135", teardown: "C$94" },
     b2b: { directJobPost: "C$365", featuredBoost: "C$119", hrGrowthMonthly: "C$229", agencyScaleMonthly: "C$399" },
   },
   {
@@ -57,7 +58,7 @@ export const REGIONS: RegionPricing[] = [
     label: "Australia",
     currency: "AUD",
     symbol: "A$",
-    b2c: { sprint7d: "A$17", proMonthly: "A$39", pass90d: "A$105", teardown: "A$105" },
+    b2c: { sprint7d: "A$17", proMonthly: "A$39", pass90d: "A$105", lifetime: "A$149", teardown: "A$105" },
     b2b: { directJobPost: "A$409", featuredBoost: "A$135", hrGrowthMonthly: "A$259", agencyScaleMonthly: "A$449" },
   },
   {
@@ -65,7 +66,7 @@ export const REGIONS: RegionPricing[] = [
     label: "India (PPP)",
     currency: "INR",
     symbol: "₹",
-    b2c: { sprint7d: "₹299", proMonthly: "₹699", pass90d: "₹1,799", teardown: "₹1,999" },
+    b2c: { sprint7d: "₹299", proMonthly: "₹699", pass90d: "₹1,799", lifetime: "₹2,999", teardown: "₹1,999" },
     b2b: { directJobPost: "₹4,999", featuredBoost: "₹1,799", hrGrowthMonthly: "₹4,499", agencyScaleMonthly: "₹7,999" },
   },
   {
@@ -73,7 +74,7 @@ export const REGIONS: RegionPricing[] = [
     label: "Rest of World",
     currency: "USD",
     symbol: "$",
-    b2c: { sprint7d: "$8", proMonthly: "$19", pass90d: "$49", teardown: "$49" },
+    b2c: { sprint7d: "$8", proMonthly: "$19", pass90d: "$49", lifetime: "$79", teardown: "$49" },
     b2b: { directJobPost: "$199", featuredBoost: "$65", hrGrowthMonthly: "$129", agencyScaleMonthly: "$219" },
   },
 ];

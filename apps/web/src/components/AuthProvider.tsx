@@ -524,6 +524,7 @@ function UpgradeModalDialog({
     { id: "sprint_7d", title: "7-Day Sprint", price: pricing.b2c.sprint7d, period: "one-time" },
     { id: "pass_90d", title: "90-Day Pass", price: pricing.b2c.pass90d, period: "one-time", badge: "Best value" },
     { id: "pro_monthly", title: "Pro Monthly", price: pricing.b2c.proMonthly, period: "/ month" },
+    { id: "lifetime", title: "Lifetime Access", price: pricing.b2c.lifetime, period: "one-time" },
   ];
 
   async function handleCheckout() {

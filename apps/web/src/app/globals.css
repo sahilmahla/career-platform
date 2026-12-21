@@ -332,7 +332,17 @@ html:not(.dark) .bg-\[\#e2e1dc\] { background-color: var(--line); }
 .dark .bg-\[\#eef3f0\]:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#eef3f0\]\/40:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#eef3f0\]\/50:not(.resume-sheet):not(.resume-sheet *),
+.dark .bg-\[\#eef3f0\]\/55:not(.resume-sheet):not(.resume-sheet *),
 .dark .bg-\[\#eef3f0\]\/60:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--forest-tint); }
+.dark .bg-\[\#f0fdf4\] { background-color: rgb(16 185 129 / 0.14); }
+.dark .border-\[\#bbf7d0\] { border-color: rgb(16 185 129 / 0.34); }
+.dark .text-\[\#166534\] { color: #6ee7b7; }
+.dark .bg-\[\#fffbeb\] { background-color: rgb(245 158 11 / 0.14); }
+.dark .border-\[\#fde68a\] { border-color: rgb(245 158 11 / 0.35); }
+.dark .text-\[\#92400e\] { color: #fcd34d; }
+.dark .bg-\[\#fef2f2\] { background-color: rgb(244 63 94 / 0.14); }
+.dark .border-\[\#fecaca\] { border-color: rgb(244 63 94 / 0.35); }
+.dark .text-\[\#991b1b\] { color: #fda4af; }
 .dark .bg-\[\#163a2e\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--forest-deep); }
 .dark .bg-\[\#111110\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--elevated); }
 .dark .bg-\[\#e2e1dc\]:not(.resume-sheet):not(.resume-sheet *) { background-color: var(--line); }

@@ -144,6 +144,7 @@ export function PricingSection({ defaultAudience }: { defaultAudience?: "b2c" | 
       items: [
         "Everything in 90-Day Pass",
         "Cancel in one click anytime",
+        `Lifetime Studio pass: ${pricing.b2c.lifetime}`,
         `Add assisted teardown (${pricing.b2c.teardown})`,
       ],
       cta: activePlan === "pro_monthly" ? "Current plan" : "Start Pro Monthly",

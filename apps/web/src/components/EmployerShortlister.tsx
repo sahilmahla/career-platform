@@ -6,12 +6,33 @@ import {
   Download,
   EyeOff,
   FileText,
+  FolderOpen,
+  HelpCircle,
+  Link2,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApplicantStage, RankedCandidate, ShortlistVerdict } from "@/modules/shortlist/engine";
+import { auditBatchIntegrity, buildVerificationQuestions } from "@/modules/shortlist/integrity";
+import { buildSharedPack, encodeSharedPack } from "@/modules/shortlist/share";
+
+interface ClientFolderEntry {
+  id: string;
+  agencyName: string;
+  clientName: string;
+  roleTitle: string;
+  status: "open" | "submitted" | "interviewing" | "closed";
+  savedAt: string;
+  result: ShortlistResponse;
+}
+
+const FOLDERS_KEY = "cp_client_folders_v1";
+const MAX_BATCH_FILES = 200;
+const CHUNK_SIZE = 10;
 
 const VERDICT_META: Record<ShortlistVerdict, { label: string; style: string }> = {
   strong_shortlist: {
@@ -98,23 +119,45 @@ interface ShortlistResponse {
 
 export function EmployerShortlister() {
   const [roleTitle, setRoleTitle] = useState("");
+  const [agencyName, setAgencyName] = useState("");
+  const [clientName, setClientName] = useState("");
   const [mustHaveSkills, setMustHaveSkills] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [blindMode, setBlindMode] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const cancelQueueRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShortlistResponse | null>(null);
   const [verdictFilter, setVerdictFilter] = useState<"all" | ShortlistVerdict>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [inboxNotice, setInboxNotice] = useState<string | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [folders, setFolders] = useState<ClientFolderEntry[]>([]);
+  const [showFolders, setShowFolders] = useState(false);
   const [attested, setAttested] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [drawerCandidateId, setDrawerCandidateId] = useState<string | null>(null);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(FOLDERS_KEY);
+      if (raw) setFolders(JSON.parse(raw) as ClientFolderEntry[]);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const integrityMap = useMemo(
+    () => (result ? auditBatchIntegrity(result.candidates) : {}),
+    [result],
+  );
+  const highRiskCount = Object.values(integrityMap).filter((r) => r.risk === "high").length;
 
   const visible = (result?.candidates ?? [])
     .filter((c) => (verdictFilter === "all" ? true : c.verdict === verdictFilter))
@@ -178,7 +221,7 @@ export function EmployerShortlister() {
       const seen = new Set(prev.map((p) => `${p.name}-${p.size}`));
       const next = [...prev];
       for (const f of valid) {
-        if (!seen.has(`${f.name}-${f.size}`) && next.length < 30) next.push(f);
+        if (!seen.has(`${f.name}-${f.size}`) && next.length < MAX_BATCH_FILES) next.push(f);
       }
       return next;
     });
@@ -218,8 +261,9 @@ export function EmployerShortlister() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setShareUrl(null);
     if (files.length === 0) {
-      setError("Drop 1–30 PDF, DOCX, or TXT files — or load the 5-candidate demo.");
+      setError(`Drop 1–${MAX_BATCH_FILES} PDF, DOCX, or TXT files — or load the 5-candidate demo.`);
       return;
     }
     if (jobDescription.trim().length < 30) {
@@ -231,22 +275,119 @@ export function EmployerShortlister() {
       return;
     }
     setLoading(true);
+    cancelQueueRef.current = false;
+    setProgress({ done: 0, total: files.length });
+
     try {
-      const fd = new FormData();
-      fd.append("roleTitle", roleTitle || "Open Role");
-      fd.append("mustHaveSkills", mustHaveSkills);
-      fd.append("jobDescription", jobDescription);
-      for (const f of files) fd.append("files", f);
-      const res = await fetch("/api/employer/shortlist", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data?.error?.message ?? "Shortlist failed.");
+      const mergedCandidates: RankedCandidate[] = [];
+      const mergedErrors: Array<{ filename: string; reason: string }> = [];
+
+      for (let start = 0; start < files.length; start += CHUNK_SIZE) {
+        if (cancelQueueRef.current) break;
+        const slice = files.slice(start, start + CHUNK_SIZE);
+        const fd = new FormData();
+        fd.append("roleTitle", roleTitle || "Open Role");
+        fd.append("mustHaveSkills", mustHaveSkills);
+        fd.append("jobDescription", jobDescription);
+        for (const f of slice) fd.append("files", f);
+
+        const res = await fetch("/api/employer/shortlist", { method: "POST", body: fd });
+        const data = (await res.json()) as Partial<ShortlistResponse> & { error?: { message?: string } };
+        if (!res.ok) {
+          mergedErrors.push({ filename: `Batch ${Math.floor(start / CHUNK_SIZE) + 1}`, reason: data?.error?.message ?? "Chunk failed" });
+        } else {
+          if (Array.isArray(data.candidates)) mergedCandidates.push(...data.candidates);
+          if (Array.isArray(data.parseErrors)) mergedErrors.push(...data.parseErrors);
+        }
+        setProgress({ done: Math.min(files.length, start + slice.length), total: files.length });
+      }
+
+      if (mergedCandidates.length === 0) {
+        setError(mergedErrors[0]?.reason ?? "No resumes could be parsed.");
         return;
       }
-      setResult(data as ShortlistResponse);
+
+      mergedCandidates.sort((a, b) => b.matchScore - a.matchScore || a.missingMustHaves.length - b.missingMustHaves.length);
+      setResult({
+        roleTitle: roleTitle || "Open Role",
+        totalParsed: mergedCandidates.length,
+        parseErrors: mergedErrors,
+        summary: {
+          strongShortlist: mergedCandidates.filter((c) => c.verdict === "strong_shortlist").length,
+          review: mergedCandidates.filter((c) => c.verdict === "review").length,
+          hold: mergedCandidates.filter((c) => c.verdict === "hold").length,
+        },
+        candidates: mergedCandidates,
+      });
       setActiveIndex(0);
     } finally {
       setLoading(false);
+      setProgress(null);
+    }
+  }
+
+  async function generateSharePack() {
+    if (!result) return;
+    const pack = buildSharedPack({
+      agencyName: agencyName || "ProofFit Recruiting",
+      clientName: clientName || "Hiring Team",
+      roleTitle: result.roleTitle,
+      defaultBlind: blindMode,
+      totalScreened: result.totalParsed,
+      candidates: result.candidates,
+      integrity: integrityMap,
+      buildQuestions: buildVerificationQuestions,
+      topN: 8,
+    });
+    const encoded = encodeSharedPack(pack);
+    const url = `${window.location.origin}/shortlist/share#p=${encoded}`;
+    setShareUrl(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setInboxNotice("Copied shareable Client Shortlist link! Anyone with the link can review & send feedback.");
+    } catch {
+      setInboxNotice("Share link generated below — copy and send to your client.");
+    }
+  }
+
+  function saveToClientFolder() {
+    if (!result) return;
+    const entry: ClientFolderEntry = {
+      id: crypto.randomUUID(),
+      agencyName: agencyName.trim() || "My Team",
+      clientName: clientName.trim() || "Internal Role",
+      roleTitle: result.roleTitle,
+      status: "submitted",
+      savedAt: new Date().toISOString(),
+      result,
+    };
+    const next = [entry, ...folders].slice(0, 20);
+    setFolders(next);
+    try {
+      localStorage.setItem(FOLDERS_KEY, JSON.stringify(next));
+      setInboxNotice(`Saved shortlist to folder "${entry.clientName} — ${entry.roleTitle}".`);
+    } catch {
+      setInboxNotice("Browser storage is full; export CSV or delete older folders.");
+    }
+  }
+
+  function updateFolderStatus(id: string, status: ClientFolderEntry["status"]) {
+    const next = folders.map((f) => (f.id === id ? { ...f, status } : f));
+    setFolders(next);
+    try {
+      localStorage.setItem(FOLDERS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+
+  function deleteFolder(id: string) {
+    const next = folders.filter((f) => f.id !== id);
+    setFolders(next);
+    try {
+      localStorage.setItem(FOLDERS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
     }
   }
 
@@ -350,19 +491,85 @@ export function EmployerShortlister() {
       <form onSubmit={handleSubmit} className="panel space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e1dc] pb-3">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#5c5c57]">
-            New Screening Batch · PDF / DOCX / TXT (max 30 files)
+            New Screening Batch · Chunked Queue (up to {MAX_BATCH_FILES} CVs)
           </span>
-          <button
-            type="button"
-            onClick={() => void runDemo()}
-            disabled={loading}
-            className="rounded-md border border-[#163a2e]/30 bg-[#eef3f0] px-3 py-1 text-xs font-medium text-[#163a2e] hover:bg-[#e1ebe5]"
-          >
-            Run 5-candidate demo
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFolders((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+            >
+              <FolderOpen className="h-3.5 w-3.5 text-[#163a2e]" />
+              Client Folders ({folders.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => void runDemo()}
+              disabled={loading}
+              className="rounded-md border border-[#163a2e]/30 bg-[#eef3f0] px-3 py-1 text-xs font-medium text-[#163a2e] hover:bg-[#e1ebe5]"
+            >
+              Run 5-candidate demo
+            </button>
+          </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        {showFolders && (
+          <div className="rounded-lg border border-[#e2e1dc] bg-[#fafaf8] p-3.5 text-xs">
+            {folders.length === 0 ? (
+              <p className="text-[#5c5c57]">No saved client folders yet. Run a shortlist and click &ldquo;Save folder&rdquo;.</p>
+            ) : (
+              <div className="divide-y divide-[#e2e1dc]">
+                {folders.map((folder) => (
+                  <div key={folder.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <div>
+                      <p className="font-semibold text-[#111110]">
+                        {folder.clientName} · {folder.roleTitle}
+                      </p>
+                      <p className="text-[11px] text-[#5c5c57]">
+                        {folder.agencyName} · {folder.result.totalParsed} CVs · {new Date(folder.savedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={folder.status}
+                        onChange={(e) => updateFolderStatus(folder.id, e.target.value as ClientFolderEntry["status"])}
+                        className="rounded border border-[#e2e1dc] bg-white px-2 py-1 text-[11px] capitalize"
+                      >
+                        <option value="open">Open</option>
+                        <option value="submitted">Submitted</option>
+                        <option value="interviewing">Interviewing</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAgencyName(folder.agencyName);
+                          setClientName(folder.clientName);
+                          setRoleTitle(folder.roleTitle);
+                          setResult(folder.result);
+                          setShowFolders(false);
+                        }}
+                        className="rounded bg-[#163a2e] px-2.5 py-1 text-[11px] font-medium text-white"
+                      >
+                        Load
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteFolder(folder.id)}
+                        className="p-1 text-[#5c5c57] hover:text-rose-600"
+                        aria-label="Delete folder"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="grid gap-3 md:grid-cols-4">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-[#5c5c57]">Role title</span>
             <input
@@ -373,13 +580,29 @@ export function EmployerShortlister() {
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">
-              Must-have skills (hard gate, comma-separated)
-            </span>
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">Must-have skills</span>
             <input
               value={mustHaveSkills}
               onChange={(e) => setMustHaveSkills(e.target.value)}
               placeholder="Go, PostgreSQL"
+              className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-sm outline-none focus:border-[#163a2e] focus:bg-white"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">Agency / Team (white-label)</span>
+            <input
+              value={agencyName}
+              onChange={(e) => setAgencyName(e.target.value)}
+              placeholder="e.g. Apex Talent"
+              className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-sm outline-none focus:border-[#163a2e] focus:bg-white"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-[#5c5c57]">Client company</span>
+            <input
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder="e.g. Acme Corp"
               className="w-full rounded-md border border-[#e2e1dc] bg-[#fafaf8] px-3 py-2 text-sm outline-none focus:border-[#163a2e] focus:bg-white"
             />
           </label>
@@ -401,7 +624,7 @@ export function EmployerShortlister() {
 
           <div className="flex flex-col">
             <span className="mb-1 block text-xs font-medium text-[#5c5c57]">
-              Resumes ({files.length}/30)
+              Resumes ({files.length}/{MAX_BATCH_FILES})
             </span>
             <div
               onDragOver={(e) => {
@@ -479,17 +702,42 @@ export function EmployerShortlister() {
         </label>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e1dc] pt-3">
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-md bg-[#163a2e] px-5 py-2 text-[13px] font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-60"
-          >
-            {loading ? "Screening..." : "Run shortlist"}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="rounded-md bg-[#163a2e] px-5 py-2 text-[13px] font-medium text-white hover:bg-[#1e4d3e] disabled:opacity-60"
+            >
+              {loading && progress
+                ? `Screening ${progress.done}/${progress.total}...`
+                : loading
+                  ? "Screening..."
+                  : "Run shortlist"}
+            </button>
+            {loading && progress && (
+              <button
+                type="button"
+                onClick={() => {
+                  cancelQueueRef.current = true;
+                }}
+                className="text-xs font-medium text-rose-600 hover:underline"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
           <span className="font-mono text-[11px] text-[#5c5c57]">
             Keys: j/k navigate · Enter opens drawer · Esc closes
           </span>
         </div>
+        {progress && (
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e2e1dc]">
+            <div
+              className="h-full bg-[#163a2e] transition-all duration-200"
+              style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }}
+            />
+          </div>
+        )}
       </form>
 
       {error && (
@@ -544,10 +792,25 @@ export function EmployerShortlister() {
               </button>
               <button
                 type="button"
+                onClick={() => void generateSharePack()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#163a2e]/40 bg-[#eef3f0] px-2.5 py-1 text-xs font-semibold text-[#163a2e] hover:bg-[#dce8e1]"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                Share Client Link
+              </button>
+              <button
+                type="button"
+                onClick={saveToClientFolder}
+                className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
+              >
+                Save folder
+              </button>
+              <button
+                type="button"
                 onClick={() => void copyClientBrief()}
                 className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
               >
-                Copy Client Brief
+                Copy Brief
               </button>
               <button
                 type="button"
@@ -561,7 +824,7 @@ export function EmployerShortlister() {
                 onClick={() => window.print()}
                 className="rounded-md border border-[#e2e1dc] bg-white px-2.5 py-1 text-xs font-medium text-[#111110] hover:bg-[#f2f2ee]"
               >
-                Print Report
+                PDF Dossier
               </button>
               <button
                 type="button"
@@ -578,6 +841,31 @@ export function EmployerShortlister() {
             <p className="text-xs font-medium text-[#163a2e] print:hidden">{inboxNotice}</p>
           )}
 
+          {shareUrl && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs print:hidden">
+              <span className="truncate font-mono text-[11px] text-[#111110]">{shareUrl.slice(0, 95)}…</span>
+              <a
+                href={shareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 font-semibold text-[#163a2e] underline"
+              >
+                Open client view →
+              </a>
+            </div>
+          )}
+
+          {/* Branded white-label print dossier header */}
+          <div className="hidden border-b border-[#111110] pb-4 print:block">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-[#5c5c57]">
+              {agencyName || "ProofFit Recruiting"} → {clientName || "Hiring Team"}
+            </p>
+            <h2 className="mt-1 text-2xl font-bold text-[#111110]">{result.roleTitle} — Shortlist Dossier</h2>
+            <p className="mt-1 text-xs text-[#5c5c57]">
+              {result.totalParsed} screened · {result.summary.strongShortlist} shortlist · {blindMode ? "Blind Mode ON" : "Full profiles"}
+            </p>
+          </div>
+
           {/* Compact Score Distribution & Duplicate Check Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#e2e1dc] bg-white px-4 py-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] text-[#5c5c57] tabular-nums">
@@ -589,11 +877,19 @@ export function EmployerShortlister() {
                 </span>
               ))}
             </div>
-            {duplicateIds.size > 0 && (
-              <span className="rounded border border-amber-600/30 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
-                {duplicateIds.size} possible duplicate{duplicateIds.size === 1 ? "" : "s"} in batch
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {highRiskCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-800">
+                  <ShieldAlert className="h-3 w-3" />
+                  {highRiskCount} high-risk spam flag{highRiskCount === 1 ? "" : "s"}
+                </span>
+              )}
+              {duplicateIds.size > 0 && (
+                <span className="rounded border border-amber-600/30 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-900">
+                  {duplicateIds.size} possible duplicate{duplicateIds.size === 1 ? "" : "s"} in batch
+                </span>
+              )}
+            </div>
           </div>
 
           {/* High-Density Data Table */}
@@ -756,6 +1052,54 @@ export function EmployerShortlister() {
                   </p>
                 </div>
               </div>
+
+              {(() => {
+                const integ = integrityMap[drawerCandidate.id];
+                const qs = buildVerificationQuestions(drawerCandidate, result?.roleTitle ?? "this role");
+                return (
+                  <>
+                    {integ && (
+                      <div
+                        className={`rounded-md border p-3 text-xs ${
+                          integ.risk === "clean"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                            : integ.risk === "watch"
+                              ? "border-amber-200 bg-amber-50 text-amber-900"
+                              : "border-rose-200 bg-rose-50 text-rose-900"
+                        }`}
+                      >
+                        <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider">
+                          {integ.risk === "clean" ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
+                          Anti-Spam Integrity: {integ.score}/100 ({integ.risk})
+                        </p>
+                        {integ.flags.length > 0 ? (
+                          <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+                            {integ.flags.map((fl) => (
+                              <li key={fl}>{fl}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-1">No hidden text, clone overlap, or excessive AI cliché density detected.</p>
+                        )}
+                      </div>
+                    )}
+
+                    {qs.length > 0 && (
+                      <div className="rounded-md border border-[#e2e1dc] bg-[#fafaf8] p-3 text-xs">
+                        <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163a2e]">
+                          <HelpCircle className="h-3.5 w-3.5" />
+                          Verify in Screening Call
+                        </p>
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#111110]">
+                          {qs.map((q) => (
+                            <li key={q}>{q}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
 
               {drawerCandidate.claimedNotProven && drawerCandidate.claimedNotProven.length > 0 && (
                 <div className="rounded-md border border-[#fde68a] bg-[#fffbeb] p-3 text-xs text-[#92400e]">

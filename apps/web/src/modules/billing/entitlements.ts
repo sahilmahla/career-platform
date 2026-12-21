@@ -1,4 +1,4 @@
-export type UserPlan = "free" | "sprint_7d" | "pro_monthly" | "pass_90d";
+export type UserPlan = "free" | "sprint_7d" | "pro_monthly" | "pass_90d" | "lifetime";
 
 export type UsageMetric =
   | "ats_checks"
@@ -58,10 +58,11 @@ export const PLAN_DURATION_DAYS: Record<Exclude<UserPlan, "free">, number> = {
   sprint_7d: 7,
   pro_monthly: 30,
   pass_90d: 90,
+  lifetime: 36_500,
 };
 
 export function normalizePlan(raw: unknown): UserPlan {
-  if (raw === "sprint_7d" || raw === "pro_monthly" || raw === "pass_90d") {
+  if (raw === "sprint_7d" || raw === "pro_monthly" || raw === "pass_90d" || raw === "lifetime") {
     return raw;
   }
   return "free";
@@ -95,6 +96,8 @@ export function formatPlanLabel(plan: UserPlan, short = false): string {
       return short ? "90d Pass" : "90-Day Pass";
     case "pro_monthly":
       return short ? "Pro" : "Pro Monthly";
+    case "lifetime":
+      return short ? "Lifetime" : "Lifetime Access";
     default:
       return "Free";
   }

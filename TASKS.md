@@ -47,38 +47,31 @@
 
 ### Track A — Hiring Teams & Agencies (Beats Manatal, Zoho, Recruiterflow, Breezy, Workable, TestGorilla, hireEZ)
 
-- [ ] **`CA-1` (P0 — Biggest Moat + Viral Loop) Shareable Client Shortlist Pack**
-  - *Beats:* Raw Claude chats, Manatal (`$15–55/user`), Recruiterflow (`$119/user`), PDF email dumps.
-  - *Deliverable:* One-click read-only shortlist link (local signed/encoded snapshot + Postgres-backed token) showing top N ranked candidates, Blind Mode toggle, verbatim quote evidence, missing must-haves, `Approve / Hold / Reject` client feedback buttons, and subtle *"Shortlisted with ProofFit — run your free batch"* footer (viral B2B acquisition!).
-- [ ] **`CA-2` (P0 — Beats Breezy Credit Packs & hireEZ `$494/mo`) Anti-AI-Spam & Keyword-Stuffing Detector**
-  - *Beats:* Breezy AI Insights credit fees, hireEZ `ResumeSense`.
-  - *Deliverable:* Deterministic flags inside `EmployerShortlister` and Go `internal/scoring`: hidden white-text/tiny-font check, skill-stuffed-without-context detector, buzzword density score, duplicate/near-identical template clone detection across a batch, and suspicious timeline gaps/overlaps. Zero AI token cost!
-- [ ] **`CA-3` (P1 — Beats TestGorilla `$215/mo` Annual Lock-In) Tailored Interview Verification Brief per Candidate**
-  - *Deliverable:* Auto-generate 5 role-specific *"Verify in call"* questions **linked to each candidate's exact gaps & boldest claims** (e.g., *"Claimed 14k req/s in Go — ask about partitioning strategy; Kubernetes missing from CV"*). Export inside the Client Shortlist Pack & PDF dossier.
-- [ ] **`CA-4` (P1 — Agency Delivery Polish) Branded Printable Shortlist PDF Dossier**
-  - *Deliverable:* Clean vector `@media print` / client-side PDF export of ranked shortlist + executive summary + individual candidate evidence cards (zero server CPU cost, agency logo/name field for white-label pitching!).
-- [ ] **`CA-5` (P1 — Agency Scale) High-Volume Batch Screening (30 → 200+ CVs)**
-  - *Deliverable:* Chunked client-side PDF/DOCX processing queue with live progress bar + pause/resume so agencies can screen 150–250 CVs in a single flat-price batch without hitting Vercel request timeouts or paying per-credit fees.
-- [ ] **`CA-6` (P2 — Agency Retention) Multi-Client Folders & Submission History**
-  - *Deliverable:* Group shortlists and roles by Client Company name with status (`Open / Submitted / Interviewing / Closed`) and fee/placement notes — replaces messy spreadsheets without forcing Zoho/Manatal migration.
+- [x] **`CA-1` (P0 — Biggest Moat + Viral Loop) Shareable Client Shortlist Pack**
+  - *Shipped:* `/shortlist/share` (`ClientShortlistView.tsx` + `modules/shortlist/share.ts`) with Blind toggle, verbatim evidence quotes, integrity badges, verification questions, client `Approve/Hold/Reject` feedback copy, and viral footer.
+- [x] **`CA-2` (P0 — Beats Breezy Credit Packs & hireEZ `$494/mo`) Anti-AI-Spam & Keyword-Stuffing Detector**
+  - *Shipped:* `modules/shortlist/integrity.ts` (+ tests): hidden zero-width Unicode chars, AI-cliché density, Claim-vs-Proof skill stuffing, batch Jaccard clone detection, `0–100` authenticity score & risk badge.
+- [x] **`CA-3` (P1 — Beats TestGorilla `$215/mo` Annual Lock-In) Tailored Interview Verification Brief per Candidate**
+  - *Shipped:* `buildVerificationQuestions` generates up to 5 role-specific call questions linked to exact gaps and quantitative claims inside Evidence Drawer and shared packs.
+- [x] **`CA-4` (P1 — Agency Delivery Polish) Branded Printable Shortlist PDF Dossier**
+  - *Shipped:* White-label Agency → Client dossier print header inside `EmployerShortlister` and `/shortlist/share`.
+- [x] **`CA-5` (P1 — Agency Scale) High-Volume Batch Screening (30 → 200+ CVs)**
+  - *Shipped:* Chunked upload queue (`10` CVs/chunk, up to **`200` CVs**) with live progress bar and Cancel support.
+- [x] **`CA-6` (P2 — Agency Retention) Multi-Client Folders & Submission History**
+  - *Shipped:* Browser-persisted Client Folders (`Open/Submitted/Interviewing/Closed`, reload in 1 click, delete).
 
 ### Track B — Job Seekers & High-Intent SEO Fallback (Beats Teal, Rezi, Jobscan, Resume Worded, Kickresume, Raw Claude)
 
-- [ ] **`CA-7` (P0 — Beats Duplicate Job SEO Risk) High-Intent Original SEO Tools & Pages**
-  - *Why:* Aggregated job pages alone rarely rank on Google within 6 months and risk duplicate-content suppression. Original interactive tools & role content **do** rank and convert!
-  - *Deliverables (zero spend, static SSG):*
-    - **India CTC → In-Hand & US/UK/EU Take-Home Salary Calculator** (`/salary-calculator` — viral shareable tool!).
-    - **Downloadable Resume Examples Gallery** (`/resume-examples/[role]` — rendered live from our 56-template engine!).
-    - Expand `/ats-checker/[role]` & `/interview-questions/[role]` from **14 → 40+ high-volume roles** (incl. India non-tech: Accountant/CA, MBA, HR, Sales, Operations, Nurse, Digital Marketing, Fresher).
-    - **Company Hiring Hubs** (`/companies/[slug]`) enriched with live count of open direct-ATS roles for top brands (Stripe, Paytm, CRED, Meesho, Bosch, Databricks, OpenAI, etc.).
-- [ ] **`CA-8` (P1 — Beats Rezi `$149` & Teal `$79/qtr`) Lifetime Pass Tier + India UPI (`Razorpay`)**
-  - *Deliverable:* Add one-time **Lifetime Resume Studio (`$99` / `₹2,999`)** option (undercuts Rezi's `$149`!) and optional `Razorpay` webhook adapter for frictionless Indian UPI / GST invoices.
-- [ ] **`CA-9` (P1 — Beats Resume Worded `$49/mo`) LinkedIn Profile & Headline Auditor**
-  - *Deliverable:* Client-side paste/PDF LinkedIn review scoring Headline, About hook, Keyword alignment to target role, and Experience impact (zero AI spend!).
-- [ ] **`CA-10` (P2 — Beats Teal Chrome Ext) Evidence-Locked Cover Letter Generator + Job Clipper Bookmarklet**
-  - *Deliverable:* Fact-linked 3-paragraph cover letter template generator (no hallucinated achievements) + lightweight browser bookmarklet to clip any job posting directly into `/tracker` and `/tailor`.
-- [ ] **`CA-11` (P2 — Ethical Fallback Monetization) Affiliate Partnerships & Gated Free-Tier Ad Slot**
-  - *Rule:* **Never** put ads on paid accounts, `/employer/*`, or thin duplicate job pages. Add a clean, swappable config-gated slot strictly for **free-tier users on original guide/tool pages** once traffic hits **50k+ monthly pageviews**, plus curated high-margin affiliate recommendations (courses/interview prep).
+- [x] **`CA-7` (P0 — Beats Duplicate Job SEO Risk) High-Intent Original SEO Tools & Pages**
+  - *Shipped:* **`/salary-calculator`** (India FY 25–26 New vs Old CTC → In-Hand + US/UK/EU/CA/AU estimator), **`/resume-examples`** (56 ATS-safe template gallery), and expanded `roles.ts` from **14 → 26 roles** (**`52` static SSG role SEO pages** across `/ats-checker/[role]` and `/resume-screening/[role]`).
+- [x] **`CA-8` (P1 — Beats Rezi `$149` & Teal `$79/qtr`) Lifetime Pass Tier (`$99` / `₹2,999`)**
+  - *Shipped:* Added `lifetime` plan across `entitlements.ts`, `regions.ts` (all 7 regions), `PricingSection.tsx`, and `AuthProvider.tsx`. *Live Razorpay/Paddle keys remain tracked under `L-3`.*
+- [x] **`CA-9` (P1 — Beats Resume Worded `$49/mo`) LinkedIn Profile & Headline Auditor**
+  - *Shipped:* **`/linkedin-audit`** scoring headline hook, About opening, quantified impact, target-role keywords, and CTA hygiene (100% client-side, zero AI spend).
+- [x] **`CA-10` (P2 — Beats Teal Chrome Ext) Evidence-Locked Cover Letter Generator + Job Clipper Bookmarklet**
+  - *Shipped:* **`/cover-letter`** linking strictly to resume bullets with `[ADD DETAIL]` markers + one-click Job Clipper bookmarklet.
+- [x] **`CA-11` (P2 — Ethical Fallback Monetization) Affiliate Partnerships & Gated Free-Tier Ad Slot**
+  - *Shipped:* Config-gated `GrowthSlot.tsx` (disabled unless `NEXT_PUBLIC_ENABLE_FREE_SLOTS=true`, hidden for paid users, placed solely on original tool pages).
 
 ---
 

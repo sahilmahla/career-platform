@@ -5,7 +5,7 @@ export default function EmployerShortlistPage() {
   return (
     <EmployerShell
       title="Bulk Resume Shortlists"
-      subtitle="Upload up to 30 PDF/DOCX resumes at once, apply must-have gates, toggle blind screening, and review evidence."
+      subtitle="Upload up to 200 PDF/DOCX resumes in a queued batch, apply must-have gates, flag AI spam, share blind client shortlist links, and export PDF dossiers."
     >
       <EmployerShortlister />
     </EmployerShell>
