@@ -456,12 +456,12 @@ export function HomeWorkspace() {
             </h2>
             <ul className="mt-6 divide-y divide-slate-200/80 border-y border-slate-200/80 text-[13px] dark:divide-white/8 dark:border-white/8">
               {[
-                { href: "/jobs", title: "India & Global Job Index", meta: "Direct ATS + remote feeds" },
-                { href: "/resume", title: "Resume Studio", meta: "56 templates · DOCX & PDF" },
-                { href: "/tailor", title: "Honest Resume Tailorer", meta: "Evidence-locked diffs" },
-                { href: "/interview", title: "Interview Prep Studio", meta: "STAR scoring & timer" },
+                { href: "/jobs", title: "India & Global Job Index", meta: "32k+ live · clean filters" },
+                { href: "/resume-examples", title: "56 Resume Examples", meta: "ATS-safe PDF & DOCX" },
+                { href: "/salary-calculator", title: "Salary & CTC Calculator", meta: "India New/Old + Global" },
+                { href: "/linkedin-audit", title: "LinkedIn Profile Auditor", meta: "Headline & keyword check" },
+                { href: "/cover-letter", title: "Cover Letter & Job Clipper", meta: "Evidence-locked drafts" },
                 { href: "/coach", title: "Career Coach & Library", meta: "Configurable · 181 links" },
-                { href: "/tracker", title: "Application CRM & Offers", meta: "Kanban & comparison" },
               ].map((row) => (
                 <li key={row.href}>
                   <Link

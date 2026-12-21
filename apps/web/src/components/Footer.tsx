@@ -30,6 +30,10 @@ export function Footer() {
               <li><Link href="/#checker" className="hover:text-emerald-600 dark:hover:text-emerald-400">ATS Check</Link></li>
               <li><Link href="/jobs" className="hover:text-emerald-600 dark:hover:text-emerald-400">Job Board</Link></li>
               <li><Link href="/resume" className="hover:text-emerald-600 dark:hover:text-emerald-400">Resume Studio</Link></li>
+              <li><Link href="/resume-examples" className="hover:text-emerald-600 dark:hover:text-emerald-400">56 Templates</Link></li>
+              <li><Link href="/salary-calculator" className="hover:text-emerald-600 dark:hover:text-emerald-400">Salary Calc</Link></li>
+              <li><Link href="/linkedin-audit" className="hover:text-emerald-600 dark:hover:text-emerald-400">LinkedIn Audit</Link></li>
+              <li><Link href="/cover-letter" className="hover:text-emerald-600 dark:hover:text-emerald-400">Cover Letter</Link></li>
               <li><Link href="/tailor" className="hover:text-emerald-600 dark:hover:text-emerald-400">Honest Tailorer</Link></li>
               <li><Link href="/interview" className="hover:text-emerald-600 dark:hover:text-emerald-400">Interview Prep</Link></li>
               <li><Link href="/coach" className="hover:text-emerald-600 dark:hover:text-emerald-400">Coach</Link></li>
