@@ -10,7 +10,7 @@ const webhookSchema = z.object({
   eventId: z.string().min(1).max(160),
   eventType: z.string().min(1).max(120),
   userId: z.string().uuid(),
-  plan: z.enum(["free", "sprint_7d", "pro_monthly", "pass_90d"]),
+  plan: z.enum(["free", "sprint_7d", "pro_monthly", "pass_90d", "lifetime"]),
   regionCode: z.enum(["US", "UK", "EU", "CA", "AU", "IN", "ROW"]).default("US"),
   currency: z.string().min(3).max(4).default("USD"),
   externalSubscriptionId: z.string().max(160).optional(),

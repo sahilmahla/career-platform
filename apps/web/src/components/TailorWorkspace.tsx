@@ -48,6 +48,15 @@ export function TailorWorkspace() {
       const savedDraft = localStorage.getItem("cp_resume_draft");
       if (savedDraft) setResumeText(savedDraft);
 
+      const params = new URLSearchParams(window.location.search);
+      const clipTitle = params.get("clipTitle");
+      const clipText = params.get("clipText");
+      if (clipText && clipText.trim().length > 20) {
+        if (clipTitle) setJobTitle(clipTitle.slice(0, 120));
+        setJobDescription(clipText.slice(0, 12_000));
+        return;
+      }
+
       const savedJob = sessionStorage.getItem("cp_selected_job");
       if (savedJob) {
         const parsed = JSON.parse(savedJob) as {
