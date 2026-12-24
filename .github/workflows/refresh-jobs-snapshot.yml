@@ -1,0 +1,36 @@
+# Triggers a daily Vercel rebuild so the prebuilt 32k+ job snapshot stays fresh.
+# Opt-in: add VERCEL_DEPLOY_HOOK_URL as a GitHub Actions secret when ready.
+# Skips gracefully if the secret is not configured.
+
+name: Refresh Job Snapshot
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel snapshot rebuild if hook secret is configured
+        env:
+          HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "VERCEL_DEPLOY_HOOK_URL is not set; skipping snapshot refresh."
+            exit 0
+          fi
+          case "$HOOK_URL" in
+            https://api.vercel.com/v1/integrations/deploy/*)
+              curl -fsS -X POST "$HOOK_URL" > /dev/null
+              echo "Triggered Vercel snapshot rebuild."
+              ;;
+            *)
+              echo "Invalid VERCEL_DEPLOY_HOOK_URL host; refusing request."
+              exit 1
+              ;;
+          esac

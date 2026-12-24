@@ -36,8 +36,8 @@
 - [x] **Interview Prep Studio (`/interview`):** Timer, browser voice dictation, STAR evaluator, Story Bank, JSON export.
 - [x] **Career Coach (`/coach`, `308` from `/roadmap` & `/skillmap`):** Configurable prompt-to-board timeline, drag-and-drop board, **181 verified HTTPS resources**, optional BYO-key / server AI endpoint.
 - [x] **Application Tracker (`/tracker`):** Kanban + table CRM, weekly goal meter, Offer Comparison Calculator, CSV/JSON export & import.
-- [x] **Employer Suite (`/employer/*`):** Overview dashboard, Onboarding + DNS TXT verification block, Direct Job Posting & Lifecycle Manager, Bulk Resume Shortlister (up to 30 CVs, Blind Mode, keyboard nav, evidence drawer, CSV export), Applicant Inbox (scorecards, canned replies, GDPR purge), Company profile (`/companies/[slug]`), Admin console (`/admin`).
-- [x] **SEO Base:** 14 `/ats-checker/[role]` + 14 `/resume-screening/[role]` static pages, dynamic `/sitemap.xml`, RSS feed, `JobPosting` JSON-LD strictly on direct-employer roles.
+- [x] **Employer Suite (`/employer/*`):** Overview dashboard, Onboarding + DNS TXT verification block, Direct Job Posting & Lifecycle Manager, Bulk Resume Shortlister (up to 200 CVs queued, Blind Mode, keyboard nav, evidence drawer, anti-spam checks, client folders, share links, PDF/CSV export), Applicant Inbox (scorecards, canned replies, GDPR purge), Company profile (`/companies/[slug]`), Admin console (`/admin`).
+- [x] **SEO & Release Readiness:** 26 `/ats-checker/[role]` + 26 `/resume-screening/[role]` static SSG pages (**52 total**), dynamic `/sitemap.xml` (`66` clean HTTPS URLs, production auto-resolved), RSS feed, `JobPosting` JSON-LD strictly on direct-employer roles, `CHANGELOG.md`, opt-in daily snapshot refresh workflow (`.github/workflows/refresh-jobs-snapshot.yml`), and **16-resume golden test corpus** (`golden.test.ts`).
 
 ---
 
@@ -83,7 +83,7 @@
 - [ ] **`L-4` (P1 — Optional Job Scale)** Add free-tier `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` (and optional **Jooble** adapter) when ready to expand beyond **32,143** zero-key jobs toward **100k–200k+** persisted in PostgreSQL.
 - [ ] **`L-5` (P1 — Ops)** Configure daily `scripts/backup-pg.sh` → R2 + execute & log first real restore drill + privacy-friendly analytics (Cloudflare Web Analytics / Umami).
 - [ ] **`L-6` (P1 — Legal)** Review `/privacy`, `/terms`, B2B DPA, and update `support@example.com` to real domain inbox.
-- [ ] **`L-7` (P2 — Quality)** Add 15+ anonymized binary PDF/DOCX golden test fixtures + Poppler `pdftotext` sidecar for Go-side PDF parsing + automated 24h job URL liveness cron.
+- [~] **`L-7` (P2 — Quality)** *Done:* 16 anonymized synthetic resume golden tests (`golden.test.ts`). *Pending (optional post-launch):* binary PDF/DOCX fixtures + Poppler `pdftotext` sidecar for Go-side PDF parsing + automated 24h job URL liveness cron.
 - [ ] **`L-8` (P2 — Growth)** Wire automated email job alerts (Resend/SES/Brevo free tier) + verify `SPF/DKIM/DMARC`.
 - [ ] **`L-9` (P2 — Repo Hygiene)** Decide whether `sahilmahla/career-platform` should remain `PUBLIC` or move to `PRIVATE` before adding live customer branding/commercial terms.
 
